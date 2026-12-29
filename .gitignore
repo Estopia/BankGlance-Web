@@ -1,0 +1,11 @@
+node_modules
+# The banks' own logos, which aren't ours to share.
+public/banks
+dist
+.wrangler
+.env*
+.dev.vars*
+.DS_Store
+# Backups saved from BankGlance hold real bank data.
+*backup*.json
+bankglance-*.json

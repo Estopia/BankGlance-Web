@@ -1,0 +1,34 @@
+#!/bin/bash
+# Publishes the website when you push main from this computer: builds exactly what's being pushed, tests it, then deploys.
+# If any step fails, nothing is pushed. To push without publishing: git push --no-verify
+# It's done here, not by Cloudflare or GitHub, so nobody else with access to the repo can publish a page that reads your bank data.
+set -euo pipefail
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+root=$(git rev-parse --show-toplevel)
+
+sha=""
+while read -r _ new ref old; do
+  [ "$ref" = refs/heads/main ] || continue
+  [[ "$new" =~ ^0+$ ]] && continue
+  # GitHub would refuse this push, so don't publish it either.
+  if ! [[ "$old" =~ ^0+$ ]] && ! git merge-base --is-ancestor "$old" "$new" 2>/dev/null; then echo "GitHub has changes you don't. Run git pull first. Nothing published."; exit 1; fi
+  sha=$new
+done
+[ -n "$sha" ] || exit 0
+
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+trap 'echo "Stopped: nothing was pushed. See the message above."' ERR
+git archive "$sha" | tar -x -C "$tmp"
+# The logos are only on this computer.
+if [ -d "$root/public/banks" ]; then mkdir -p "$tmp/public"; cp -R "$root/public/banks" "$tmp/public/"; fi
+# Git sets these for hooks, and they would confuse the tools below.
+unset $(git rev-parse --local-env-vars)
+export BANKGLANCE_EXT_DIR="${BANKGLANCE_EXTENSION:-$root/../../Apps/BankGlance/extension}"; unset BANKGLANCE_EXTENSION
+cd "$tmp"
+echo "Building and testing ${sha:0:7}..."
+npm ci --silent --no-audit --no-fund --prefer-offline
+npm run build --silent > build.log 2>&1 || { cat build.log; false; }
+BANKGLANCE_EXTENSION="$BANKGLANCE_EXT_DIR" node test/web.cjs
+echo "Publishing..."
+WRANGLER_HIDE_BANNER=true npm run deploy --silent < /dev/null
+echo "Live at https://bankglance.imaoreo.dev"

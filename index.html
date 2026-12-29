@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BankGlance: your UK bank accounts on one page</title>
+    <meta name="description" content="A free Chrome extension that puts your UK bank accounts on one page. It reads the balances and payments on screen after you log in, and keeps them in your browser." />
+    <link rel="canonical" href="https://bankglance.imaoreo.dev/" />
+    <meta property="og:title" content="BankGlance: your UK bank accounts on one page" />
+    <meta property="og:description" content="A free Chrome extension that puts your UK bank accounts on one page. It reads the balances and payments on screen after you log in, and keeps them in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://bankglance.imaoreo.dev/" />
+    <meta property="og:image" content="https://bankglance.imaoreo.dev/pictures/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#14213d" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/src/landing/landing.css" />
+    <script type="module" src="/src/landing/landing.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#top">Skip to content</a>
+    <header><div class="wrap"><a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30" />BankGlance</a><nav aria-label="Main"><a href="#how">How it works</a><a href="#shows">What it shows</a><a href="#private">Privacy</a><a href="#banks">Banks</a></nav><a class="btn quiet" href="/app">Open the app</a></div></header>
+    <main id="top">
+      <section class="hero"><div class="wrap">
+        <div class="say"><h1>All your UK bank accounts on one page</h1><div><p>BankGlance is a free Chrome extension that works with eight UK banks and savings providers. Log in to them as you always do, and it adds up what's on the screen.</p><p class="acts">%GET%<a class="btn line" href="#how">See how it works</a></p></div></div>
+        <div class="window"><img src="/pictures/home.webp" alt="BankGlance's home page, with what's safe to spend each day until payday and a chart of the money left" width="2880" height="1800" fetchpriority="high" /></div>
+      </div></section>
+
+      <section class="how" id="how"><div class="wrap pair">
+        <div><h2>Your bank's own website does the login</h2><ol>
+          <li><h3>Add the extension</h3><p>It sits behind a button in Chrome's toolbar and wakes up on the bank sites it knows.</p></li>
+          <li><h3>Log in to a bank</h3><p>Use the bank's site exactly as before. BankGlance reads the balances and payments you're looking at.</p></li>
+          <li><h3>Open BankGlance</h3><p>Every account you've visited is there, with the day it was last read. Log in again whenever you want newer figures.</p></li>
+        </ol></div>
+        <div class="stage"><img src="/pictures/popup.webp" alt="The BankGlance button in Chrome, showing what's safe to spend and the next bills" width="640" height="1214" loading="lazy" /></div>
+      </div></section>
+
+      <section class="shows" id="shows"><div class="wrap">
+        <h2>What's left, what's due and what's saved</h2>
+        <div class="grid">
+          <article class="tall"><h3>The lowest point before payday</h3><p>The forecast takes your pay, bills and usual spending, and finds the day your money runs thinnest.</p><div class="pic"><img src="/pictures/forecast.webp" alt="A forecast chart for three months with its lowest point marked" width="1504" height="920" loading="lazy" /></div></article>
+          <article><h3>Bills by date</h3><p>It spots what goes out each month, and which account needs topping up first.</p><div class="pic"><img src="/pictures/bills.webp" alt="A list of coming bills with their dates and amounts" width="734" height="660" loading="lazy" /></div></article>
+          <article><h3>Every regular saver</h3><p>See what each one takes, when it ends and about how much comes back.</p><div class="pic"><img src="/pictures/savers.webp" alt="Two regular savers with the dates they finish" width="1504" height="385" loading="lazy" /></div></article>
+        </div>
+      </div></section>
+
+      <section class="fun"><div class="wrap">
+        <div class="say"><h2>There's also a town, a cat and a grocery boss</h2><p>Savings milestones put up buildings. Shops you visit become trading cards. All of it can be switched off, along with any other page you don't use.</p></div>
+        <div class="toys"><div class="pic town"><img src="/pictures/town.webp" alt="Money town, with houses, a shop, trees and a cat on the road" width="1237" height="479" loading="lazy" /></div><div class="pic"><img src="/pictures/boss.webp" alt="A boss battle against the Groceries monster" width="663" height="695" loading="lazy" /></div></div>
+      </div></section>
+
+      <section class="private" id="private"><div class="wrap pair">
+        <div><h2>Your payments stay in your browser</h2><p>There's no BankGlance account and no server holding your money details. The pages that show them have their network access switched off.</p><p><a class="btn line" href="/privacy">Read the privacy policy</a></p></div>
+        <dl>
+          <div><dt>Passwords</dt><dd>It skips any page with a password box, and never reads what you type into a form.</dd></div>
+          <div><dt>Your bank's pages</dt><dd>It only looks. It has no code to click, type or move money on them.</dd></div>
+          <div><dt>Storage</dt><dd>Everything is saved in your Chrome profile and isn't encrypted there, so lock your computer. You can add a PIN, and put a password on backups.</dd></div>
+          <div><dt>Leaving</dt><dd>Remove the extension and what it saved goes with it.</dd></div>
+        </dl>
+      </div></section>
+
+      <section class="banks" id="banks"><div class="wrap">
+        <h2>Banks and providers it can read</h2>
+        <ul><li>Nationwide</li><li>Santander</li><li>NatWest</li><li>Bank of Scotland</li><li>The Co-operative Bank</li><li>Revolut</li><li>Trading 212</li><li>NS&amp;I</li></ul>
+        <div class="notes"><p>Banks change their websites. When one does, BankGlance may miss things on it until it's updated, so check important figures with your bank.</p><p>It needs Chrome on a computer. Anything it can't read can be typed in or imported from a statement file.</p></div>
+      </div></section>
+
+      <section class="close"><div class="wrap"><h2>Put your accounts on one page</h2><p class="acts">%GET%<a class="btn line" href="/app">Open the app</a></p></div></section>
+    </main>
+    <footer><div class="wrap"><p><strong>BankGlance</strong> is made by <a href="https://imaoreo.dev">Jay Brammeld</a>. It isn't connected to any bank.</p><nav aria-label="Footer"><a href="/app">Open the app</a><a href="/privacy">Privacy policy</a><a href="mailto:jay@imaoreo.dev?subject=BankGlance">Get help</a></nav></div></footer>
+  </body>
+</html>

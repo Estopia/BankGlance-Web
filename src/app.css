@@ -1,0 +1,93 @@
+/* Navy and one yellow marker, from the icon. Colours for data are the only others. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f1f3f8, #0b1325); --card: light-dark(#ffffff, #131d33); --ink: light-dark(#131a2c, #eef1f8); --soft: light-dark(#566078, #a4afc6); --line: light-dark(#dfe4ee, #243150); --track: light-dark(#e4e9f2, #25314f); --press: light-dark(#f1f3f8, #1c2844);
+  --series: light-dark(#257de0, #338ced); --second: light-dark(#f47230, #e76624); --bad: light-dark(#b3261e, #ff9a92); --good: light-dark(#0b6b3a, #6fd59b); --note: light-dark(#fff6dc, #2b2a24);
+  --side: light-dark(#14213d, #0b1325); --side-line: light-dark(transparent, #243150);
+  --everyday: light-dark(#257de0, #338ced); --savings: light-dark(#f47230, #e76624); --regular: light-dark(#00b894, #00a888); --investments: light-dark(#f2a600, #d28e05); --bonds: light-dark(#ee7fac, #e24d8b); --sixth: light-dark(#6b3fc4, #9b7bea);
+}
+/* Your theme, set by look.svelte.js. Without one it follows the computer. */
+[data-mode='light'] { color-scheme: light; } [data-mode='dark'], [data-mode='black'] { color-scheme: dark; }
+/* A theme tints every background. Extra black keeps its own. */
+[data-theme='ocean'] { --tint: #0a7ea4; } [data-theme='forest'] { --tint: #2f7d3b; } [data-theme='sunset'] { --tint: #d9542b; } [data-theme='berry'] { --tint: #b0357a; } [data-theme='paper'] { --tint: #a8762f; } [data-theme='mono'] { --tint: #6f7480; }
+:root:is([data-theme='ocean'], [data-theme='forest'], [data-theme='sunset'], [data-theme='berry'], [data-theme='paper'], [data-theme='mono']):not([data-mode='black']) {
+  --page: light-dark(color-mix(in oklab, #f7f7f8 88%, var(--tint)), color-mix(in oklab, #0a0b0e 88%, var(--tint))); --card: light-dark(color-mix(in oklab, #ffffff 97%, var(--tint)), color-mix(in oklab, #15171c 86%, var(--tint)));
+  --soft: light-dark(color-mix(in oklab, #4c515c 85%, var(--tint)), color-mix(in oklab, #b4b8c2 88%, var(--tint))); --line: light-dark(color-mix(in oklab, #e2e4e9 82%, var(--tint)), color-mix(in oklab, #2a2d35 78%, var(--tint))); --track: light-dark(color-mix(in oklab, #e8eaee 82%, var(--tint)), color-mix(in oklab, #2c2f38 76%, var(--tint)));
+  --press: light-dark(color-mix(in oklab, #f7f7f8 86%, var(--tint)), color-mix(in oklab, #1f2229 80%, var(--tint))); --side: light-dark(color-mix(in oklab, #14161c 72%, var(--tint)), color-mix(in oklab, #0a0b0e 88%, var(--tint))); --side-line: light-dark(transparent, color-mix(in oklab, #2a2d35 78%, var(--tint)));
+}
+/* Spacing, corners and size are your own too. Everything is drawn from these. */
+@property --size { syntax: '<number>'; inherits: true; initial-value: 1; } @property --base { syntax: '<number>'; inherits: true; initial-value: 1; } @property --zoom { syntax: '<number>'; inherits: true; initial-value: 1; }
+:root { --space: 1; --round: 1; } [data-space='compact'] { --space: 0.62; } [data-space='roomy'] { --space: 1.4; } [data-round='square'] { --round: 0.2; } [data-round='round'] { --round: 1.7; }
+[data-size='small'] { --size: 0.9; } @media (min-width: 1000px) { [data-size='large'] { --size: 1.12; } [data-size='huge'] { --size: 1.25; } }
+[data-mode='black'] { --page: #000000; --card: #101114; --ink: #f1f2f4; --soft: #a9adb8; --line: #282a30; --track: #2b2d34; --press: #1b1d22; --note: #24231d; --side: #000000; --side-line: #282a30; }
+/* The accent: `mark` on dark backgrounds, `deep` on light ones. Yellow keeps navy buttons on light, as yellow ones can't be read there. */
+:root, [data-accent] { --mark: #ffd166; --deep: #14213d; --edge: #e0a100; }
+[data-accent='orange'] { --mark: #ffb26b; --deep: #a34700; --edge: #d9650b; } [data-accent='red'] { --mark: #ff9d94; --deep: #b3261e; --edge: #d9473d; } [data-accent='pink'] { --mark: #ffa3c7; --deep: #a82763; --edge: #d14b88; } [data-accent='purple'] { --mark: #c9b0ff; --deep: #6539b8; --edge: #8a5ddb; }
+[data-accent='blue'] { --mark: #93c5ff; --deep: #1c5aa6; --edge: #3b7fd1; } [data-accent='teal'] { --mark: #66dcc8; --deep: #0b675b; --edge: #129482; } [data-accent='green'] { --mark: #96df88; --deep: #2d6821; --edge: #4a9939; }
+:root { --button: light-dark(var(--deep), var(--mark)); --on-button: light-dark(#ffffff, #14171f); --mark-line: light-dark(var(--edge), var(--mark)); }
+/* Amounts you type or have typed, while amounts are hidden. */
+[data-hidden] input[inputmode='decimal'] { -webkit-text-security: disc; } [data-hidden] input[inputmode='decimal']::placeholder { color: transparent; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 'Hanken Grotesk Variable', system-ui, sans-serif; }
+p { margin: 0 0 8px; } p:last-child { margin-bottom: 0; }
+h1 { font-size: 16px; font-weight: 500; margin: 0; color: var(--soft); }
+h1.title { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; color: var(--ink); }
+h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 14px; }
+.big { font-size: clamp(46px, 8vw, 72px); font-weight: 600; letter-spacing: -0.015em; line-height: 1.05; margin: 4px 0 10px; }
+.muted { color: var(--soft); } .small { font-size: 13px; } .bad { color: var(--bad); } .good { color: var(--good); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.sub { display: block; font-size: 13px; color: var(--soft); font-weight: 400; }
+
+button, input, select { font: inherit; color: inherit; border: 1px solid var(--line); background: var(--card); border-radius: calc(var(--round) * 9px); padding: 8px 13px; max-width: 100%; }
+select { appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238792ab' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
+input, select { height: 40px; } input[type='checkbox'], input[type='radio'], input[type='range'] { height: auto; }
+button { cursor: pointer; font-weight: 550; } button:hover { background-color: var(--press); border-color: var(--soft); } button:active { translate: 0 1px; }
+@media (prefers-reduced-motion: no-preference) { button, input, select, summary { transition: background-color 0.14s, border-color 0.14s, color 0.14s, translate 0.08s; } }
+a.button { display: inline-block; border: 1px solid var(--line); border-radius: calc(var(--round) * 9px); padding: 8px 13px; color: var(--ink); text-decoration: none; font-weight: 550; } a.button:hover { background-color: var(--press); border-color: var(--soft); }
+a.button.go { background: var(--button); color: var(--on-button); border-color: transparent; }
+button.primary { background: var(--button); color: var(--on-button); border-color: transparent; } button.primary:hover { background: color-mix(in srgb, var(--button) 86%, var(--ink)); }
+button.link { border: 0; background: none !important; padding: 4px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; font-weight: 400; } button.link:hover { color: var(--ink); }
+:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); } label > * { color: var(--ink); font-size: 15px; }
+label.check { display: flex; align-items: center; gap: 8px; } label.check input { min-height: 0; } form > .check, .controls > .check { min-height: 40px; }
+form, .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; flex-basis: 100%; } legend { font-size: 13px; color: var(--soft); margin-bottom: 4px; padding: 0; }
+summary { cursor: pointer; color: var(--soft); font-size: 13px; width: fit-content; } summary:hover { color: var(--ink); }
+summary::marker { color: var(--soft); font-size: 0.8em; } details > :nth-child(2) { margin-top: 12px; }
+
+.hero { padding: 4px 4px 8px; }
+.card { background: var(--card); border-radius: calc(var(--round) * 14px); padding: calc(var(--space) * 22px); min-width: 0; }
+.two { display: grid; gap: calc(var(--space) * 18px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); align-items: start; }
+.split { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows > li { display: flex; gap: 12px; align-items: center; padding: calc(var(--space) * 11px) 0; border-top: 1px solid var(--line); }
+.rows > li:first-child { border-top: 0; padding-top: 0; } .rows > li:last-child { padding-bottom: 0; }
+/* In a card taller than its list, the rows share out the spare height, up to a point. */
+.spread { display: flex; flex-direction: column; } .spread > .rows, .spread > .cats { flex: 1 1 auto; display: flex; flex-direction: column; } .spread > .rows > li { flex: 1 1 auto; max-height: 92px; } .spread > .cats > * { flex: 1 1 auto; max-height: 84px; }
+.rows + form, .rows + p, .rows + button { margin-top: 14px; }
+.grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Very big windows: everything drawn larger, and headline details sit beside the number instead of far across from it. */
+:root { --base: 1; --zoom: calc(var(--base) * var(--size)); }
+@media (min-width: 2000px) { :root { --base: 1.12; } }
+@media (min-width: 2600px) and (min-height: 900px) { :root { --base: 1.3; } }
+.hero.top { display: flex; flex-wrap: wrap; gap: 22px 64px; align-items: center; } .hero.top > div { flex: 0 1 auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; } th { text-align: left; font-weight: 500; color: var(--soft); } th.num { text-align: right; }
+td, th { padding: calc(var(--space) * 9px) 10px calc(var(--space) * 9px) 0; border-top: 1px solid var(--line); } tr:first-child th { border-top: 0; padding-top: 0; } td:last-child, th:last-child { padding-right: 0; }
+.scroll { overflow-x: auto; position: relative; }
+
+/* Graphs take whatever height is left in their card. The scale sits in its own column on the left. */
+.tall { display: flex; flex-direction: column; }
+.plot { display: flex; flex: 1 1 auto; min-height: 240px; } .chart { position: relative; flex: 1; min-width: 0; } .grid { stroke: var(--line); vector-effect: non-scaling-stroke; } .cross { stroke: var(--soft); vector-effect: non-scaling-stroke; } .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tip { position: absolute; top: 0; margin: 0; pointer-events: none; background: var(--ink); color: var(--card); border-radius: calc(var(--round) * 8px); padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+.ends { display: flex; justify-content: space-between; margin: 6px 0 0 58px; font-size: 13px; color: var(--soft); }
+/* A column of cards. The last one reaches the bottom, so columns end together. */
+.stack { display: flex; flex-direction: column; gap: calc(var(--space) * 18px); min-width: 0; } .stack > :last-child { flex: 1; }
+
+/* Printing: only the page itself, in black on white. */
+@media print {
+  :root:root:root { color-scheme: light; --zoom: 1; --page: #ffffff; --card: #ffffff; --ink: #131a2c; --soft: #566078; --line: #cfd5e2; --track: #e4e9f2; --bad: #b3261e; --good: #0b6b3a; }
+  * { print-color-adjust: exact; } .shell > header, .toast, dialog { display: none !important; }
+  /* With an invoice or a report open, nothing but that ever prints. */
+  main:has(.paper) :not(.paper, .paper *, :has(.paper)) { display: none !important; } .shell { display: block !important; } main { padding: 0 !important; } @page { margin: 14mm; }
+}

@@ -1,0 +1,15 @@
+{
+  // Static files only: no Worker code runs and no bank data ever reaches Cloudflare.
+  // The strict page rules (CSP) come from dist/_headers, written by vite.config.js.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bankglance-web",
+  // The Estopia Cloudflare account (holds the imaoreo.dev zone).
+  "account_id": "1c19dc5a19847bd63b9a8fa87d5fc2f2",
+  "compatibility_date": "2026-10-19",
+  "assets": { "directory": "./dist" },
+  // The only address, also listed in the extension's site.js and manifest.json.
+  // Whoever can publish to it can read a connected browser's bank data.
+  "routes": [{ "pattern": "bankglance.imaoreo.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

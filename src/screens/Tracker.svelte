@@ -1,0 +1,47 @@
+<script>
+  // A payment you expect again and again, with a square for each time it's due.
+  import { BG, BGShift } from '../lib/bg.js';
+  import { data, go, called } from '../lib/store.svelte.js';
+  import { fmt, today, niceDate, longDate, pence, pounds, plural, termEnd } from '../lib/format.js';
+  import Facts from '../lib/Facts.svelte';
+  import PayerPick from '../lib/PayerPick.svelte';
+  const S = $derived(data.S), list = $derived((S.trackers || []).map((t) => BGShift.tracker(data.input, t))), EVERY = BGShift.EVERY;
+  let pick = $state(null), open = $state(false), form = $state({ key: '', every: 'week', first: '', until: '', name: '', amount: '' });
+  const r = $derived(list.find((x) => x.t.id === pick) || list[0]), t = $derived(r?.t);
+  const SAY = { paid: 'Paid', late: 'Paid late', off: 'Off', next: 'To come', waiting: 'Due about now', unread: 'Not read yet', missed: 'Nothing arrived' };
+  const about = (s) => `${longDate(s.due)}: ${s.got.length ? `${fmt(s.amount)} on ${s.got.map((x) => niceDate(x.date)).join(' and ')}` : s.off?.name || SAY[s.state]}`;
+  let at = $state(null); const chosen = $derived(r?.list.find((s) => s.due === at) || null), weeks = $derived(r ? plural(r.paid, 'payment') : '');
+  function choose(key, desc) { const g = key && BGShift.trackerFrom(data.input, key); form = { ...form, key, name: desc ? called(desc) : '', ...(g && { every: g.every, first: g.first }), until: form.until || termEnd(data.S) || '' }; }
+  function start(x) { open = true; form = x ? { id: x.id, key: x.key, name: x.name, every: x.every, first: x.first, until: x.until || '', amount: pounds(x.amount) } : { key: '', every: 'week', first: '', until: '', name: '', amount: '' }; }
+  async function save(e) { e.preventDefault(); if (await go('saveTracker', { id: form.id, key: form.key, name: form.name || called(form.key), every: form.every, first: form.first, until: form.until || null, amount: form.amount.trim() ? pence(form.amount) : null }, form.id ? 'Saved' : 'Tracking it')) open = false; }
+  async function off(e) { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (await go('trackerOff', { id: t.id, from: f.from, to: f.to || f.from, name: f.name }, 'Added')) e.target.reset(); }
+</script>
+
+{#snippet edit()}<form class="grid" onsubmit={save} novalidate><label>Who pays you<PayerPick value={form.key} none="Pick someone" onpick={choose} /></label><label>How often<select bind:value={form.every} name="every">{#each Object.entries(EVERY) as [id, x] (id)}<option value={id}>{x.name}</option>{/each}</select></label>
+  <label>First one due<input type="date" name="first" bind:value={form.first} /></label><label>Last day<input type="date" name="until" bind:value={form.until} /></label><label>Usual amount (optional)<input name="amount" inputmode="decimal" autocomplete="off" placeholder="Worked out" bind:value={form.amount} /></label>
+  <div class="all"><button class="primary" disabled={!form.key || !form.first}>{form.id ? 'Save' : 'Track it'}</button>{#if list.length}<button type="button" class="link small" onclick={() => (open = false)}>Cancel</button>{/if}{#if form.id}<button type="button" class="link small" onclick={async () => { if (await go('removeTracker', { id: form.id }, 'Removed')) open = false; }}>Remove</button>{/if}</div></form>{/snippet}
+
+{#if !r}<section class="hero top"><div><h1 class="title">Tracker</h1><p class="muted">For anything that should arrive every week or month, such as money for college</p></div></section>
+  <section class="card" id="new"><h2>Track a payment</h2>{@render edit()}<p class="small muted gap">Pick who pays you, and it fills in the rest from what's been read. The last day is usually the end of term.</p></section>
+{:else}
+<section class="hero top"><div><h1>{t.name}, so far</h1><p class="big">{fmt(r.total)}</p></div>
+  <Facts items={[{ name: 'Arrived', value: weeks, note: r.late ? `${r.late} of them late` : 'all on time' }, { name: 'Nothing arrived', value: String(r.missed.length), note: r.missed.length ? `last was ${niceDate(r.missed.at(-1).due)}` : 'none missed' }, r.next && { name: 'Next', value: niceDate(r.next.due), note: r.usual ? `about ${fmt(r.usual)}` : '' }, r.toCome != null && { name: t.until ? 'Still to come' : 'Next one', value: fmt(r.toCome), note: t.until ? `${plural(r.left, 'payment')} up to ${niceDate(t.until)}` : '' }]} />
+  <div class="controls">{#if list.length > 1}<label>Showing<select value={t.id} onchange={(e) => ((pick = e.target.value), (open = false), (at = null))}>{#each list as x (x.t.id)}<option value={x.t.id}>{x.t.name}</option>{/each}</select></label>{/if}<button onclick={() => start(t)}>Change it</button><button onclick={() => start(null)}>Track another</button></div></section>
+{#if open}<section class="card" id="new"><h2>{form.id ? 'Change it' : 'Track a payment'}</h2>{@render edit()}</section>{/if}
+<section class="card" id="squares"><h2>{t.every === 'week' ? 'Week by week' : 'One by one'}</h2>
+  <div class="squares">{#each r.list as s (s.due)}<button class={s.state} aria-pressed={at === s.due} aria-label={about(s)} title={about(s)} onclick={() => (at = at === s.due ? null : s.due)}><span>{niceDate(s.due)}</span><b>{s.got.length ? fmt(s.amount, { dp: s.amount % 100 ? 2 : 0 }) : s.state === 'off' ? 'Off' : s.state === 'missed' ? 'None' : s.state === 'unread' ? '?' : ''}</b></button>{/each}</div>
+  <p class="keys small muted">{#each ['paid', 'late', 'missed', 'off', 'unread', 'next'] as k (k)}{#if r.list.some((s) => s.state === k || (k === 'next' && s.state === 'waiting'))}<span><i class={k}></i>{SAY[k]}</span>{/if}{/each}</p>
+  {#if chosen}<div class="split picked"><p><strong>{longDate(chosen.due)}</strong><span class="sub">{SAY[chosen.state]}{chosen.off?.name ? `, ${chosen.off.name}` : ''}{#each chosen.got as x (x.id)}<br />{fmt(x.amount)} on {longDate(x.date)}{/each}{#if chosen.state === 'missed'}<br />It might have been paid under another name, or not be due that week.{/if}{#if chosen.state === 'unread'}<br />Log in to your bank and open its payments to find out.{/if}</span></p>{#if !chosen.got.length && !chosen.off}<button onclick={() => go('trackerOff', { id: t.id, from: chosen.due, to: chosen.due, name: '' }, 'Marked as off')}>Nothing was due then</button>{/if}</div>{/if}
+</section>
+<div class="cols">
+  <section class="card" id="offs"><h2>Weeks off</h2><form onsubmit={off} novalidate><label>First day<input type="date" name="from" /></label><label>Last day<input type="date" name="to" /></label><label>What for<input name="name" maxlength="40" autocomplete="off" placeholder="Christmas" style="width:150px" /></label><button>Add</button></form>
+    {#if t.off.length}<ul class="rows gap">{#each t.off as x (x.from + x.to)}<li><span class="grow">{x.name || 'Off'}<span class="sub">{niceDate(x.from, true)}{x.to !== x.from ? ` to ${niceDate(x.to, true)}` : ''}</span></span><button class="link small" aria-label="Remove {x.name || 'off'} from {niceDate(x.from)}" onclick={() => go('trackerOn', { id: t.id, from: x.from, to: x.to }, 'Removed')}>Remove</button></li>{/each}</ul>{:else}<p class="small muted gap">Add school or college holidays so those weeks aren't shown as missing.</p>{/if}</section>
+  <section class="card" id="how"><h2>How it works</h2><p>Each payment goes with the nearest day it was due. If two arrive together after an empty week, the first is counted as late.</p><p class="muted">Nothing arrived only means that: it can't tell whether you were owed anything. A week your bank hasn't been read for shows a question mark until you log in.</p></section>
+</div>{/if}
+
+<style>
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); align-items: end; } .grid input, .grid select { width: 100%; } .all { grid-column: 1 / -1; } .gap { margin-top: 14px; } .cols { display: grid; gap: calc(var(--space) * 18px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); } .hero .controls { flex: 0 1 auto; }
+  .squares { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); } .squares button { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 9px 11px; min-height: 62px; border-radius: calc(var(--round) * 9px); font-weight: 400; } .squares span { font-size: 12.5px; color: inherit; opacity: 0.85; } .squares b { font-weight: 600; font-variant-numeric: tabular-nums; min-height: 1.4em; } .squares [aria-pressed='true'] { outline: 2px solid var(--mark-line); outline-offset: 2px; }
+  .paid { background: color-mix(in srgb, var(--good) 20%, var(--card)); border-color: color-mix(in srgb, var(--good) 55%, var(--card)); } .late { background: color-mix(in srgb, var(--investments) 20%, var(--card)); border-color: color-mix(in srgb, var(--investments) 60%, var(--card)); } .missed { background: color-mix(in srgb, var(--bad) 16%, var(--card)); border-color: color-mix(in srgb, var(--bad) 60%, var(--card)); } .off { background: var(--track); } .unread { border-style: dashed; } .next, .waiting { background: var(--card); }
+  .keys { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; } .keys i { display: inline-block; width: 13px; height: 13px; border: 1px solid var(--line); border-radius: 4px; margin-right: 7px; vertical-align: -2px; } .keys .unread { border-style: dashed; } .picked { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; align-items: center; flex-wrap: wrap; } .picked p { margin: 0; }
+</style>

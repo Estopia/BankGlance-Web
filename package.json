@@ -1,0 +1,27 @@
+{
+  "name": "bankglance-web",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync.js",
+    "predev": "node scripts/sync.js",
+    "dev": "vite",
+    "prebuild": "node scripts/sync.js",
+    "build": "vite build",
+    "guide": "node scripts/guide.js",
+    "pictures": "node pictures/take.cjs",
+    "deploy": "wrangler deploy",
+    "test": "node scripts/sync.js --check && node scripts/guide.js --check && node test/all.cjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "6.0.0",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "svelte": "5.63.0",
+    "vite": "8.4.6",
+    "wrangler": "4.177.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
