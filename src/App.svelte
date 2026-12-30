@@ -3,10 +3,9 @@
   import { today, daysBetween, age, LOGIN } from './lib/format.js';
   import Badge from './lib/Badge.svelte';
   import { data, link, toast, hello, go, say, visits, undo, start, framed, tellUp } from './lib/store.svelte.js';
-  import { version } from '../shared/version.json';
   import { GROUPS, MODULES, pagesOf, isOn } from './modules.js';
   import { ordered } from './lib/menu.js';
-  import { STORE } from './lib/links.js';
+  import { STORE, NEEDS } from './lib/links.js';
   import Lock from './lib/Lock.svelte';
   import Search from './lib/Search.svelte';
   import { view, hide } from './lib/look.svelte.js';
@@ -44,7 +43,7 @@
   async function fold(name) { const at = menu.scrollTop; spare = 2000; closed = closed.includes(name) ? closed.filter((x) => x !== name) : [...closed, name]; try { localStorage.setItem('closed', JSON.stringify(closed)); } catch { /* Private windows may refuse. */ } await tick(); menu.scrollTop = at; spare = at ? need() : 0; }
   const pending = $derived(Object.values(data.S.pending));
   const number = (v) => v.split('.').reduce((n, x) => n * 1000 + +x, 0);
-  const behind = $derived(link.status === 'on' && number(link.version) < number(version));
+  const behind = $derived(link.status === 'on' && number(link.version) < number(NEEDS));
   // An older extension couldn't save it, so the guide waits.
   const starting = $derived(!framed && link.status === 'on' && !behind && (start.open || !data.S.started));
   const keys = /Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
@@ -113,7 +112,7 @@
   </header>{/if}
   {#if split}<main class="wide">{#if pending.length}<p class="check"><span>{pending.length === 1 ? '1 new account' : `${pending.length} new accounts`} to check.</span><button onclick={() => place([tab])}>Check {pending.length === 1 ? 'it' : 'them'}</button></p>{/if}<Side {panes} active={front} pick={point} moved={(i, id) => { panes[i].id = id; if (i === front) point(i); }} close={shut} /></main>{:else}<main>
     {#if link.status === 'on'}
-      {#if behind}<section class="card"><h2>Update the extension</h2><p>Chrome is still running BankGlance {link.version}, and this page needs {version}. Chrome updates it by itself, usually within a day. To do it now, open chrome://extensions, turn on Developer mode, press <strong>Update</strong>, then refresh this page. If you loaded it from a folder, press its reload arrow instead. Until then, some buttons won't save.</p></section>{/if}
+      {#if behind}<section class="card"><h2>Update the extension</h2><p>Chrome is still running BankGlance {link.version}, and this page needs {NEEDS}. Chrome updates it by itself, usually within a day. To do it now, open chrome://extensions, turn on Developer mode, press <strong>Update</strong>, then refresh this page. If you loaded it from a folder, press its reload arrow instead. Until then, some buttons won't save.</p></section>{/if}
       {#each framed ? [] : pending as p (p.key)}<Review {p} />{/each}
       {#if on(now) && beside.length}<div class="tabs" role="group" aria-label="Parts of {top.name}">{#each [top, ...beside] as t (t.id)}<a href="#{t.id}" aria-current={t.id === tab ? 'page' : null}>{t.name}</a>{/each}</div>{/if}
       {#if on(now)}{#key tab}<Sticky on="page" at={tab} name={now.up ? `${top.name}: ${now.name}` : now.name} bind:adding={noting} />{/key}{#key visits.n}<Screen {...tab === 'help' ? { groups: GROUPS, pagesOf, isOn } : {}} />{/key}{:else}{const m = $derived(on(top) ? now : top)}<section class="card"><h2>{m.name} is switched off</h2><p>{m.about}. Nothing in it has been deleted.</p><button class="primary" onclick={() => go('setModule', { id: m.id, on: true }, `${m.name} is back`)}>Switch it on</button></section>{/if}

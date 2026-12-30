@@ -62,7 +62,7 @@ Every screen is a module, listed by category in `src/modules.js`. To add one, wr
 
 `shared/` holds copies of `core.js`, `ops.js`, `plans.js`, `lock.js`, `fun.js`, `watch.js`, `more.js`, `extra.js`, `play.js`, `days.js`, `earn.js`, `keep.js`, `work.js`, `why.js`, `shifts.js`, `ahead.js`, `past.js`, `tidy.js`, `story.js`, `plus.js`, `album.js` and `ask.js` from the extension, plus its version number. **Edit them in the BankGlance repo, never here.** `npm run dev` and `npm run build` refresh the copies when that repo is at `../../Apps/BankGlance` (or its `extension` folder is in `BANKGLANCE_EXTENSION`); commit them afterwards. Run `npm run sync` to refresh them while the dev server is running. On Cloudflare the committed copies are used.
 
-The website asks for an extension reload when the extension is older than `shared/version.json`, so reload it before publishing a new version here.
+The website asks for an extension update when the extension is older than `NEEDS` in `src/lib/links.js`. Raise that only when the site uses something an older extension can't save or send, not for new sums.
 
 ## Test
 
