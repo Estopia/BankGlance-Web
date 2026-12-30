@@ -51,7 +51,7 @@
   // Fills your own accounts from the best rate down. Only a sort: it can't tell whether you could take the money out again.
   function spare(o, amount, loans = [], now = today()) {
     const isa = M.isaYear(o, now), used = {}, list = [], unknown = [];
-    const open = o.accounts.filter((a) => ['everyday', 'savings', 'regular'].includes(a.kind) && !(a.ends && a.ends <= now)).map((a) => ({ a, r: P.rateOf(a, o.tx), p: a.kind === 'regular' ? P.saverPlan(a, o.tx, o.transfers, now) : null })).filter((x) => !x.p?.over);
+    const open = o.accounts.filter((a) => ['everyday', 'savings', 'regular'].includes(a.kind) && !(a.ends && a.ends <= now)).map((a) => ({ a, r: P.rateOf(a, o.tx), p: a.kind === 'regular' ? P.saverOf(o, a, now) : null })).filter((x) => !x.p?.over);
     for (const x of open) if (!x.r.rate) { if (x.a.kind !== 'everyday') unknown.push(x.a); }
     let left = amount;
     for (const { a, r, p } of open.filter((x) => x.r.rate).sort((x, y) => y.r.rate - x.r.rate)) {

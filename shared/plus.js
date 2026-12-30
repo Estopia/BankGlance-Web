@@ -22,7 +22,7 @@
   function saversAhead(o, { to = {}, tries = [], buffer = 0 } = {}, now = today()) {
     const ends = Object.fromEntries(P.endings(o, now).map((x) => [x.a.id, x])), month = P.monthOf(now), list = [];
     for (const a of o.accounts) if (a.kind === 'regular') {
-      const p = P.saverPlan(a, o.tx, o.transfers, now); if (p.over) continue;
+      const p = P.saverOf(o, a, now); if (p.over) continue;
       const dates = p.coming.map((on) => ({ on, amount: p.amount || 0 }));
       // With no end date it's taken to carry on, and says so.
       if (!p.ends && p.next) for (let i = 1; i < 12; i++) dates.push({ on: later(p.next, i), amount: p.amount || 0 });

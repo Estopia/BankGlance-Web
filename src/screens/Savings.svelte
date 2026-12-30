@@ -13,7 +13,7 @@
   import RoundUps from '../lib/RoundUps.svelte';
   let adding = $state(false);
 
-  const savers = $derived(data.accounts.filter((a) => a.kind === 'regular').map((a) => ({ a, p: BGPlans.saverPlan(a, data.S.tx, data.transfers) })));
+  const savers = $derived(data.accounts.filter((a) => a.kind === 'regular').map((a) => ({ a, p: BGPlans.saverOf(data.input, a) })));
   const soon = $derived(savers.filter(({ p }) => p.next).sort((x, y) => (x.p.next < y.p.next ? -1 : 1)));
   const others = $derived(data.accounts.filter((a) => a.kind === 'savings').map((a) => {
     const r = BGPlans.rateOf(a, data.S.tx), i = BGPlans.simpleInterest({ ...a, rate: r.rate });

@@ -22,7 +22,8 @@ module.exports = async (test) => {
   const until = async (s, what, expression) => { for (let i = 0; i < 240; i++) { if (await ev(s, `!!document.body&&(${expression})`)) return; await sleep(25); } throw new Error(`never happened: ${what}\n${await ev(s, "(document.querySelector('main')||document.body).innerText")}`); };
   const open = async (url) => { const { targetId } = await send('Target.createTarget', { url }); const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }); await send('Runtime.enable', {}, sessionId); await send('Page.enable', {}, sessionId); return sessionId; };
   // Chrome hangs on pages taller than about 16,000 pixels, so those are taken with `whole` off.
-  const shot = async (s, name, whole = true) => { if (!out) return; let late; const { data } = await Promise.race([send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: whole }, s), new Promise((_, no) => { late = setTimeout(() => no(new Error('screenshot stuck: ' + name)), 15000); })]); clearTimeout(late); fs.writeFileSync(path.join(out, `web-${name}.png`), Buffer.from(data, 'base64')); };
+  const shot = async (s, name, whole = true) => { if (!out) return; let late; const tall = await ev(s, 'document.documentElement.scrollHeight'); // Chrome can't draw a picture taller than this.
+    const { data } = await Promise.race([send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: whole && tall <= 16000 }, s), new Promise((_, no) => { late = setTimeout(() => no(new Error('screenshot stuck: ' + name)), 15000); })]); clearTimeout(late); fs.writeFileSync(path.join(out, `web-${name}.png`), Buffer.from(data, 'base64')); };
   try {
     const { id: ext } = await send('Extensions.loadUnpacked', { path: EXT });
     // A new install opens the website. That tab would sit in front of the test's own, so it's closed once it's been seen.

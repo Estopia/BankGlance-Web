@@ -25,7 +25,7 @@
   const month = (m) => monthName(m.month).split(' ')[0];
 
   const taxYears = $derived([...new Set([nowTax, ...S.tx.filter((t) => BG.isInterest(t)).map((t) => BGPlans.taxYear(t.date))])].sort((a, b) => b - a));
-  const i = $derived(BGPlans.interestIn(taxYears.includes(taxPicked) ? taxPicked : nowTax, data.accounts, S.tx, data.transfers));
+  const i = $derived(BGPlans.interestIn(taxYears.includes(taxPicked) ? taxPicked : nowTax, data.accounts, S.tx, data.transfers, undefined, S.orders));
   const allowance = $derived(S.allowance ?? 100000), over = $derived(i.taxed - allowance);
   const label = (t) => `${t} to ${t + 1}`;
 </script>

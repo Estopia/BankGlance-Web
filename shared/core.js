@@ -120,6 +120,8 @@
   const isInterest = (t) => t.amount > 0 && /\b(interest|inter(?![ -]?(account|acc|a\/c|bank)\b))\b/i.test(t.desc);
   // Gift cards are shopping, and "xmas savings" is your own money.
   const GIFT = /\b(gifts?(?! ?card)|birthday|bday|xmas|christmas)\b(?!.*\bsav)/;
+  // Paying back a loan isn't a present, even when the reference mentions a birthday.
+  const LOAN = /\bloans? (re)?payments?\b|\brepayments?\b/;
   const RULES = [
     ['Gifts', GIFT],
     ['Groceries', /tesco(?! mobile)|sainsbury|\basda\b|\baldi\b|\blidl\b|morrison|waitrose|co ?op\b|iceland|ocado|\bspar\b|m&s food|farmfoods/],
@@ -140,6 +142,7 @@
     if (l) return l;
     const d = tx.desc.toLowerCase().replace(/[^a-z0-9&]+/g, ' ');
     if (isInterest(tx)) return 'Interest';
+    if (LOAN.test(d)) return tx.amount > 0 ? 'Income' : 'Bills';
     if (tx.amount > 0) return GIFT.test(d) ? 'Gifts' : 'Income';
     return (RULES.find(([, re]) => re.test(d)) || ['Other'])[0];
   }

@@ -22,6 +22,7 @@
 
   // ---- payday checklist ----
   // How your last pay is being shared out until the next: bills, savers, your own lines, and what's left to spend.
+  // `others` is the rest of your income for the same stretch: what has already landed since, and what's expected before the next payday.
   function payShare(o, share = [], ticks = {}, now = today()) {
     const { accounts, tx, transfers, settings: s, learned } = o, kind = Object.fromEntries(accounts.map((a) => [a.id, a.kind])), real = P.realTx(tx, transfers, accounts);
     let last = nextPayday(s.payday, s.weekendsEarly, addDays(now, -40));
@@ -31,7 +32,16 @@
     // Paid early counts as the next payday's.
     const early = near && find(near), day = early ? near : last, pay = early || find(last) || null, until = nextPayday(s.payday, s.weekendsEarly, day);
     if (!pay) return { pay: null, day, next: upNext, until, lines: [] };
-    const from = pay.date, moved = (id) => sum(P.payIns(accounts.find((a) => a.id === id), tx, transfers).filter((p) => p.date >= from), (p) => p.amount);
+    const from = pay.date, flow = P.moneyMoves({ ...o, now }, until), known = new Map();
+    for (const x of flow.income) for (const t of x.paid) known.set(t.id, x);
+    for (const i of P.invoiceList(o.invoices || [], real, o.names, now)) if (i.t && !known.has(i.t.id)) known.set(i.t.id, { id: `invoice|${i.id}`, name: i.who });
+    const by = {}, more = (id, name, amount, got) => { const x = (by[id] ||= { id, name, got: 0, due: 0 }); x[got ? 'got' : 'due'] += amount; };
+    for (const t of real) if (t.id !== pay.id && t.amount > 0 && kind[t.acc] === 'everyday' && t.date >= from && t.date <= now && known.has(t.id)) more(known.get(t.id).id, known.get(t.id).name, t.amount, true);
+    // The next of the same monthly pay, when it might land a few days early, belongs to the payday after.
+    const main = known.get(pay.id), often = ['week', '2weeks', '4weeks'].includes(main?.every);
+    for (const e of flow.events) if (e.pay && e.amount > 0 && !(e.date >= addDays(until, -5) && (e.id.startsWith('pay|') || (main && !often && e.id.startsWith(`${main.id}|`))))) { const id = e.invoice ? e.id : e.id.split('|')[0]; more(id, e.name, e.amount, false); }
+    const others = Object.values(by).sort((a, b) => b.got + b.due - a.got - a.due), got = pay.amount + sum(others, (x) => x.got), toCome = sum(others, (x) => x.due), money = got + toCome;
+    const moved = (id) => sum(P.payIns(accounts.find((a) => a.id === id), tx, transfers).filter((p) => p.date >= from), (p) => p.amount);
     const up = P.upcoming(accounts, tx, transfers, o.bills, now, { orders: o.orders, until }).list, target = (x) => x.order?.sink?.id || (accounts.some((a) => a.id === x.id.split('|')[0]) ? x.id.split('|')[0] : null);
     const bills = up.filter((x) => !target(x)), listed = P.listedIn({ ...o, now }), gone = real.filter((t) => t.amount < 0 && t.date >= from && kind[t.acc] === 'everyday' && listed(t));
     const lines = [], due = sum(bills, (x) => x.amount), paid = sum(gone, (t) => -t.amount);
@@ -48,8 +58,8 @@
       const had = a ? moved(a.id) : 0, key = `share|${x.id}|${from}`;
       lines.push({ id: x.id, type: 'own', name: x.name, a, amount: x.amount, moved: had, key, own: x, done: a && had >= x.amount ? true : !!ticks[key], auto: !!a });
     }
-    const rest = pay.amount - sum(lines, (l) => l.amount), days = Math.max(1, daysBetween(from, until));
-    return { pay, day, next: upNext, until, lines, rest, perDay: Math.floor(rest / days), days, done: lines.filter((l) => l.done).length };
+    const rest = money - sum(lines, (l) => l.amount), days = Math.max(1, daysBetween(from, until));
+    return { pay, others, got, due: toCome, money, day, next: upNext, until, lines, rest, perDay: Math.floor(rest / days), days, done: lines.filter((l) => l.done).length };
   }
 
   // ---- pots ----

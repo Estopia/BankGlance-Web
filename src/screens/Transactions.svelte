@@ -124,5 +124,13 @@
   .num { font-weight: 600; } th.num { font-weight: 500; }
   .tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: calc(var(--round) * 7px); background: var(--press); border: 1px solid var(--line); font-size: 12.5px; }
   .mine { display: block; } .owe { margin-left: 4px; padding: 0 4px; } .due { color: var(--good); } .open td { border-top: 0; padding-top: 0; }
+  /* Too narrow for five columns: the account and category go underneath, so the amount always fits. */
+  .months > section { container-type: inline-size; }
+  @container (max-width: 640px) {
+    table { display: block; min-width: 0; } tbody { display: block; } tr:has(> th) { display: none; }
+    tr:not(.open, :has(> th)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 22px 10px 0; border-top: 1px solid var(--line); }
+    tr:not(.open) > td { border: 0; padding: 0; min-width: 0; } .date { grid-area: 1 / 1 / 2 / 3; font-size: 13px; } .what { grid-area: 2 / 1 / 3 / 3; } td.num { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+    td:nth-child(3) { grid-area: 3 / 1 / 4 / 2; align-self: center; } td:nth-child(4) { grid-area: 3 / 2 / 4 / 4; width: 150px; max-width: 100%; justify-self: end; } tr.open, .open td { display: block; }
+  }
   @media (hover: hover) { td .delete { opacity: 0; } tr:hover .delete, td .delete:focus-visible { opacity: 1; } }
 </style>

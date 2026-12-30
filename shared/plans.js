@@ -108,8 +108,20 @@
     return { pence: Math.max(0, Math.round((area * acc.rate) / 36500)), from, sure };
   }
 
+  // The next pay-in to each regular saver that a bank's own standing order list gives a date for: { account id: { on, amount } }.
+  // Every page works from this, so the money Plan takes off is the same money Savings counts as going in.
+  function bookedIn({ accounts, tx, transfers, orders = [] }, now = today()) {
+    const out = {};
+    for (const o of readyOrders(orders, accounts, tx, transfers, now)) if (o.source === 'bank' && o.sink?.kind === 'regular' && (o.every || 'month') === 'month' && o.next && o.when === o.next && !(out[o.sink.id]?.on <= o.when)) out[o.sink.id] = { on: o.when, amount: o.amount };
+    return out;
+  }
+  const saverOf = (o, a, now = o.now || today()) => saverPlan(a, o.tx, o.transfers, now, o.orders?.length ? bookedIn(o, now)[a.id] : null);
+  // Whether a saver still takes money on a day. The 13th month is never paid when the 12 months are counted from the first payment,
+  // unless the bank has a date for it before the saver ends.
+  const takes = (p, d) => !p.ends || (d < p.ends && (p.endsFrom === 'typed' || monthOf(d) < monthOf(p.ends) || d === p.booked?.on));
+
   // What you typed wins. Otherwise a saver lasts 12 months from its first payment, and its limit is the most paid in during one month.
-  function saverPlan(account, tx, transfers, now = today()) {
+  function saverPlan(account, tx, transfers, now = today(), booked = null) {
     const list = payIns(account, tx, transfers), usual = usualPayIn(list), month = monthOf(now);
     const found = rateOf(account, tx), acc = { ...account, rate: found.rate };
     // Interest the bank has already added.
@@ -127,22 +139,23 @@
       acc.limit = Math.max(...Object.values(by)); limitFrom = 'most';
     }
     const paid = sum(list.filter((p) => monthOf(p.date) === month), (p) => p.amount);
-    const day = acc.payDay || usual?.day || null;
-    const sure = !!acc.payDay || (usual?.times || 0) >= 2;
+    const day = acc.payDay || usual?.day || (booked ? +booked.on.slice(8) : null);
+    const sure = !!acc.payDay || (usual?.times || 0) >= 2 || !!booked;
     const over = !!acc.ends && acc.ends <= now;
-    const amount = usual ? Math.min(usual.amount, acc.limit || Infinity) : null;
+    const amount = booked ? booked.amount : usual ? Math.min(usual.amount, acc.limit || Infinity) : null, runs = { ends: acc.ends, endsFrom, booked };
     const due = day && working(dayIn(month, day));
-    const missed = !over && !!day && !!list.length && !paid && due < now;
-    const coming = [];
+    const missed = !over && !!day && !!list.length && !paid && due < now && !(booked && monthOf(booked.on) === month);
+    let coming = [];
     if (day && !over) {
       for (let m = paid || due < now ? shiftMonth(month, 1) : month, i = 0; i < 60; m = shiftMonth(m, 1), i++) {
         const d = working(dayIn(m, day));
-        // The 13th month is never paid when the 12 months are counted from the first payment.
-        if (acc.ends && (d >= acc.ends || (endsFrom !== 'typed' && monthOf(d) >= monthOf(acc.ends)))) break;
+        if (!takes(runs, d)) break;
         coming.push(d);
         if (!acc.ends) break;
       }
     }
+    // The bank's own date takes the place of the one worked out for that month, and nothing goes in before it.
+    if (booked && !over && takes(runs, booked.on)) { coming = [booked.on, ...coming.filter((d) => monthOf(d) > monthOf(booked.on))]; if (!acc.ends) coming.length = 1; }
     // How many months the saver runs for in all.
     const count = (m) => +m.slice(0, 4) * 12 + +m.slice(5, 7);
     const term = first && acc.ends ? count(acc.ends) - count(first.date) : null;
@@ -157,7 +170,7 @@
     }
     return {
       rate: found.rate, rateFrom: found.from, ends: acc.ends || null, endsFrom, limitFrom, paid, limit: acc.limit || null, left: acc.limit ? Math.max(0, acc.limit - paid) : null,
-      day, sure, times: usual?.times || 0, typed: !!acc.payDay, amount, next: coming[0] || null, coming, missed, read: list.length,
+      booked, day, sure, times: usual?.times || 0, typed: !!acc.payDay, amount, next: coming[0] || null, coming, missed, read: list.length,
       over, daysLeft: acc.ends && !over ? daysBetween(now, acc.ends) : null, toCome: acc.ends ? coming.length : null, interest, partial, future,
       earned, term,
       atEnd: interest == null ? null : acc.balance + coming.length * (amount || 0) + interest - (partial ? 0 : earned),
@@ -166,9 +179,9 @@
 
   // A rough year's interest, or up to the end date if that's sooner, for ordinary savings.
   // When each saver finishes and about how much comes back, soonest first. Ones that finished in the last month stay on for a while.
-  function endings({ accounts, tx, transfers }, now = today()) {
+  function endings({ accounts, tx, transfers, orders }, now = today()) {
     return accounts.filter((a) => ['regular', 'savings'].includes(a.kind)).map((a) => {
-      const p = a.kind === 'regular' ? saverPlan(a, tx, transfers, now) : null, ends = p ? p.ends : a.ends;
+      const p = a.kind === 'regular' ? saverOf({ accounts, tx, transfers, orders }, a, now) : null, ends = p ? p.ends : a.ends;
       if (!ends || daysBetween(ends, now) > 31) return null;
       const over = ends <= now, rate = rateOf(a, tx).rate, days = daysBetween(now, ends), base = a.balance == null ? null : a.balance + (p && !over ? p.toCome * (p.amount || 0) : 0);
       const interest = over ? null : p ? p.interest : rate && a.balance != null ? Math.round((a.balance * rate / 100) * days / 365) : null;
@@ -195,7 +208,7 @@
   const saysOrder = (d) => /\bstanding order\b|\bs\/o\b|\bsto\b/i.test(d), saysDebit = (d) => /\bdirect debit\b|\bd\/d\b/i.test(d);
 
   // Companies nearly always take Direct Debits, so only people are suggested: "J JONES" or "MRS A SMITH", or a full name the bank itself calls a standing order.
-  const COMPANY = /&|\b(ltd|limited|plc|llp|inc|co|company|group|services?|sports?|leis(ure)?|gym|fitness|clubs?|council|trust|charity|insurance|energy|finance|bank|loans?|homes?|housing|lettings?|property|properties|school|church|society|association|membership|online|uk|the)\b|\.(com|co|uk|org)/i;
+  const COMPANY = /&|\b(ltd|limited|plc|llp|inc|co|company|group|services?|sports?|leis(ure)?|gym|fitness|clubs?|council|trust|charity|insurance|energy|finance|bank|loans?|homes?|housing|lettings?|property|properties|schools?|colleges?|university|uni|academy|nursery|nhs|hospital|clinic|surgery|library|hotel|garage|stores?|shops?|salon|barbers?|studios?|solutions|centre|center|repayments?|church|society|association|membership|online|uk|the)\b|\.(com|co|uk|org)/i;
   const toPerson = (t) => {
     const name = label(t.desc).trim();
     if (COMPANY.test(name) || categorise({ amount: t.amount, desc: t.desc.replace(/\brent\b/i, '') }) !== 'Other') return false;
@@ -372,7 +385,12 @@
       for (let m = monthOf(start), on = start; on < until && !(ends && on >= ends); m = shiftMonth(m, 1), on = x.on ? working(dayIn(m, x.day)) : dayIn(m, x.day)) if (on >= start) out.push({ ...x, on, id: out.length ? `${x.id}|${on}` : x.id });
       return out;
     };
-    return { list: [...real, ...kept, ...savers, ...orderLines].flatMap(spread), between: all.filter((o) => o.sink?.kind === 'everyday').map(line).flatMap(spread), own: new Set(moved.filter((b) => !kept.includes(b)).map((b) => b.id)) };
+    // A saver takes nothing more once its pay-ins are done.
+    const plans = {}, still = (x) => {
+      const a = x.order ? x.order.sink : accounts.find((y) => y.id === x.id.split('|')[0]);
+      return a?.kind !== 'regular' || takes(plans[a.id] ||= saverOf({ accounts, tx, transfers, orders }, a, now), x.on);
+    };
+    return { list: [...[...real, ...kept].flatMap(spread), ...[...savers, ...orderLines].flatMap(spread).filter(still)], between: all.filter((o) => o.sink?.kind === 'everyday').map(line).flatMap(spread), own: new Set(moved.filter((b) => !kept.includes(b)).map((b) => b.id)) };
   }
 
   // ---- income: who pays you, how often, and how much to expect ----
@@ -583,11 +601,7 @@
       if (saver) { const t = recent.find((t) => t.amount < 0 && transfers.get(t.id)?.other === saver.id); return t?.acc; }
       return recent.find((t) => t.amount < 0 && [x.key, merchant(x.name)].includes(merchant(t.desc)))?.acc;
     };
-    // A saver takes nothing more once it has ended.
-    const ends = Object.fromEntries(accounts.filter((a) => a.kind === 'regular').map((a) => [a.id, saverPlan(a, tx, transfers, now).ends]));
     for (const x of [...up.list, ...up.between]) {
-      const over = ends[x.order ? x.order.sink?.id : x.id.split('|')[0]];
-      if (over && x.on >= over) continue;
       const from = source(x), known = !!byId[from];
       if (from && !known && accounts.some((a) => a.id === from && a.kind !== 'everyday')) continue;
       events.push({ id: x.id, date: x.on, name: x.name, bank: x.bank, amount: -x.amount, acc: known ? from : main?.id, to: x.order?.sink?.kind === 'everyday' ? x.order.sink.id : null, into: x.order?.sink?.id || accounts.find((a) => a.id === x.id.split('|')[0])?.id || null, assumed: !known });
@@ -669,7 +683,7 @@
     const { events, pay, income, everyday, real } = moneyMoves(o, until, use), spend = usualSpend(o, real), perDay = daily ?? spend.daily;
     const list = events.filter((e) => !e.to && !Object.entries(stops).some(([id, d]) => e.date >= d && e.id.startsWith(`${id}|`)));
     if (savers) for (const a of accounts) if (a.kind === 'regular') {
-      const p = saverPlan(a, tx, transfers, now), back = p.atEnd ?? (p.ends && a.balance != null ? a.balance + (p.toCome || 0) * (p.amount || 0) : null);
+      const p = saverOf(o, a, now), back = p.atEnd ?? (p.ends && a.balance != null ? a.balance + (p.toCome || 0) * (p.amount || 0) : null);
       if (p.ends > now && p.ends < until && back > 0) list.push({ id: `end|${a.id}`, date: p.ends, name: `${a.name} ends`, bank: a.bank, amount: back, saver: true });
     }
     extra.forEach((x, i) => {
@@ -697,14 +711,14 @@
   // ---- interest in a tax year, 6 April to 5 April ----
   const taxYear = (d) => (d.slice(5) >= '04-06' ? +d.slice(0, 4) : +d.slice(0, 4) - 1);
   const isIsa = (a) => a.isa ?? /\b[lj]?isa\b/i.test(`${a.name} ${a.seenAs || ''}`);
-  function interestIn(year, accounts, tx, transfers, now = today()) {
+  function interestIn(year, accounts, tx, transfers, now = today(), orders = []) {
     const from = `${year}-04-06`, to = `${year + 1}-04-05`, current = now >= from && now <= to;
     const list = accounts.filter((a) => a.kind !== 'bonds').map((a) => {
       const own = tx.filter((t) => t.acc === a.id), paid = own.filter((t) => isInterest(t) && t.date >= from && t.date <= to);
       const start = own.reduce((d, t) => (!d || t.date < d ? t.date : d), null);
       let soon = 0;
       if (current && a.balance > 0) {
-        if (a.kind === 'regular') { const p = saverPlan(a, tx, transfers, now); if (p.ends && p.ends <= to && p.interest) soon = p.partial ? p.interest : Math.max(0, p.interest - p.earned); }
+        if (a.kind === 'regular') { const p = saverOf({ accounts, tx, transfers, orders }, a, now); if (p.ends && p.ends <= to && p.interest) soon = p.partial ? p.interest : Math.max(0, p.interest - p.earned); }
         else if (a.kind === 'savings') { const r = rateOf(a, tx).rate; if (r) soon = Math.round((a.balance * r / 100) * daysBetween(now, a.ends && a.ends < to ? (a.ends > now ? a.ends : now) : to) / 365); }
       }
       return { a, isa: isIsa(a), total: sum(paid, (t) => t.amount), times: paid.length, soon, from: start, partial: (!start || start > from) && !!a.balance };
@@ -715,10 +729,10 @@
 
   // ---- everything earned: paid, building up and still to come ----
   // Savings and current accounts. `total` is what it should come to by the end date, or over the next year without one.
-  function interestReport(accounts, tx, transfers, now = today()) {
+  function interestReport(accounts, tx, transfers, now = today(), orders = []) {
     const list = accounts.filter((a) => ['regular', 'savings', 'everyday'].includes(a.kind)).map((a) => {
       const own = tx.filter((t) => t.acc === a.id && isInterest(t)), paid = sum(own, (t) => t.amount), { rate, from: rateFrom } = rateOf(a, tx);
-      const p = a.kind === 'regular' ? saverPlan(a, tx, transfers, now) : null, ends = p ? p.ends : a.ends || null, over = !!ends && ends <= now;
+      const p = a.kind === 'regular' ? saverOf({ accounts, tx, transfers, orders }, a, now) : null, ends = p ? p.ends : a.ends || null, over = !!ends && ends <= now;
       const up = over ? null : accrued({ ...a, rate }, tx, transfers, now), s = p || a.kind === 'everyday' ? null : simpleInterest({ ...a, rate }, now), future = p ? p.future : s ? s.pence : null;
       return { a, isa: isIsa(a), rate, rateFrom, paid, times: own.length, last: own.reduce((d, t) => (t.date > (d || '') ? t.date : d), null), building: up?.pence ?? null, since: up?.from || null, sure: !!up?.sure, earned: paid + (up?.pence || 0),
         ends, over, future, toEnd: p ? future != null : !!s?.toEnd, perDay: rate && a.balance > 0 && !over ? (a.balance * rate) / 36500 : 0 };
@@ -824,7 +838,7 @@
     return { points, held: list.filter((x) => x.first > start && x.a.balance).map((x) => ({ name: x.a.name, from: x.first })) };
   }
 
-  const api = { dayIn, payFrom, loanList, invoiceList, movesOf, accrued, interestReport, growth, rateOf, history, payIns, usualPayIn, saverPlan, endings, simpleInterest, saverBills, upcoming, yearlyNext, billsOf, readyOrders, orderGuesses, datesOf, usualPay, moneyMoves, usualSpend, listedIn, forecast, payer, payerName, nameKey, paidBy, incomePattern, readyIncomes, incomeGuesses, incomeMonths, paydayPlan, taxYear, isIsa, interestIn, yearReview, COMPANY, regulars, goalPlan, realTx, monthTotals, shiftMonth, monthOf, working };
+  const api = { dayIn, payFrom, loanList, invoiceList, movesOf, accrued, interestReport, growth, rateOf, history, payIns, usualPayIn, saverPlan, saverOf, endings, simpleInterest, saverBills, upcoming, yearlyNext, billsOf, readyOrders, orderGuesses, datesOf, usualPay, moneyMoves, usualSpend, listedIn, forecast, payer, payerName, nameKey, paidBy, incomePattern, readyIncomes, incomeGuesses, incomeMonths, paydayPlan, taxYear, isIsa, interestIn, yearReview, COMPANY, regulars, goalPlan, realTx, monthTotals, shiftMonth, monthOf, working };
   root.BGPlans = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(globalThis);

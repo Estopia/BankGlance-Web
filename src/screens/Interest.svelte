@@ -8,10 +8,10 @@
   import InOut from '../lib/InOut.svelte';
   import SaverForm from '../lib/SaverForm.svelte';
   import IsaCard from '../lib/IsaCard.svelte';
-  const S = $derived(data.S), r = $derived(BGPlans.interestReport(data.accounts, S.tx, data.transfers));
+  const S = $derived(data.S), r = $derived(BGPlans.interestReport(data.accounts, S.tx, data.transfers, undefined, S.orders));
   const regular = $derived(r.list.filter((x) => x.a.kind === 'regular')), others = $derived(r.list.filter((x) => x.a.kind !== 'regular'));
   const invest = $derived(data.accounts.filter((a) => a.kind === 'investments').map((a) => ({ a, g: BGPlans.growth(a, S.tx, data.transfers, S.snapshots) })));
-  const tax = $derived(BGPlans.interestIn(BGPlans.taxYear(today()), data.accounts, S.tx, data.transfers)), allowance = $derived(S.allowance ?? 100000);
+  const tax = $derived(BGPlans.interestIn(BGPlans.taxYear(today()), data.accounts, S.tx, data.transfers, undefined, S.orders)), allowance = $derived(S.allowance ?? 100000);
   const bonds = $derived(data.accounts.filter((a) => a.kind === 'bonds' && a.balance > 0)), prizes = $derived([...S.tx.filter(BGFun.isPrize), ...(S.prizes || [])]);
   const sum = (l, f) => l.reduce((n, x) => n + f(x), 0);
 
