@@ -1,6 +1,6 @@
 # BankGlance Web
 
-The website for [BankGlance](https://github.com/Estopia/BankGlance), a Chrome extension that reads your own bank pages. Built with Svelte and Vite.
+The website for [BankGlance](https://github.com/imaoreo/BankGlance), a Chrome extension that reads your own bank pages. Built with Svelte and Vite.
 
 **To learn how to use it, read [docs/GUIDE.md](docs/GUIDE.md).** This file is about the code.
 
