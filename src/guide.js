@@ -42,7 +42,7 @@ export const GUIDE = {
     { at: 'Is this income?', text: 'Regular payments to you that look like pay. Say no to friends paying you back.' },
     { at: 'Something missing?', text: 'Type a name or amount to find a payment, then press Why? to see whether it counts as income and what to change if not.' },
     { at: 'Add one yourself', text: "For pay that hasn't been read yet. After two or three payments the real dates and amounts take over." },
-    { at: 'Your income', text: 'For pay that changes, choose whether to plan on the usual or lowest amount, or the average. You can also leave one out.' },
+    { at: 'Your income', text: 'For pay that changes, choose whether to plan on the usual or lowest amount, or the average. You can also leave one out. If it has the wrong timing, such as monthly for something paid every 4 weeks, pick how often it comes.' },
     { at: 'Month by month', text: 'What came in each month. This month is only part done.' },
   ] },
   invoices: { what: "What you've billed, who still has to pay and how late they are.", tour: [

@@ -405,6 +405,15 @@
     return win;
   }
   // How often a run of payments comes. Every gap has to be one step, or a few whole ones when some were skipped.
+  // Counting on from whichever payment the most others land exactly in step with. `worst` is how far out the oddest one is.
+  function inStep(list, step) {
+    let best = null;
+    for (const p of list) {
+      const off = list.map((q) => { const n = daysBetween(p.date, q.date); return n - step * Math.round(n / step); }), exact = off.filter((n) => !n).length, worst = Math.max(...off.map(Math.abs));
+      if (!best || exact > best.exact || (exact === best.exact && worst <= best.worst)) best = { exact, worst, off: exact >= 2 ? 0 : Math.min(4, worst), base: addDays(p.date, step * Math.round(daysBetween(p.date, list[list.length - 1].date) / step)) };
+    }
+    return best;
+  }
   function rhythm(list, benefit) {
     const gaps = list.slice(1).map((p, i) => daysBetween(list[i].date, p.date));
     const fits = (step, slack) => gaps.every((g) => g / step > 0.5 && Math.abs(g - step * Math.round(g / step)) <= slack) && gaps.filter((g) => Math.round(g / step) === 1).length * 3 >= gaps.length;
@@ -419,9 +428,10 @@
       return best;
     };
     let every = 'varies', step = null, grid = null;
-    // Benefits are paid every four weeks, which looks monthly until there are a few of them.
+    // Most benefits are paid every four weeks, which looks monthly until there are a few of them, and bank holidays move some by a few days.
     if ((gaps.length >= 3 && gaps.every((g) => g >= 27 && g <= 29)) || (gaps.every((g) => g === 28) && (gaps.length === 2 || benefit))) [every, step] = ['4weeks', 28];
-    else if (fits(30.44, 5)) [every, step] = ['month', 30.44];
+    else if (benefit && gaps.every((g) => g >= 24 && g <= 32) && (grid = inStep(list, 28)).worst <= 4) [every, step] = ['4weeks', 28];
+    else if ((grid = null) || (fits(30.44, 5) && !(benefit && list.length < 5))) [every, step] = ['month', 30.44];
     else if ((grid = steady(7, 0) || steady(7, 1))) [every, step] = ['week', 7];
     else if ((grid = steady(14, 0) || steady(14, 2))) [every, step] = ['2weeks', 14];
     else if ((grid = steady(28, 1))) [every, step] = ['4weeks', 28];
@@ -437,16 +447,20 @@
     return times >= 2 && times * 2 >= amounts.length ? +a : null;
   };
   // What to expect next from a list of payments. Null when there's too little to go on.
-  function incomePattern(payments, now = today()) {
+  // `said` is how often you've said it comes, which always wins.
+  function incomePattern(payments, now = today(), said = null) {
     const byDay = {};
     for (const t of payments) byDay[t.date] = (byDay[t.date] || 0) + t.amount;
-    const all = Object.entries(byDay).map(([date, amount]) => ({ date, amount })).sort((a, b) => (a.date < b.date ? -1 : 1)), recent = all.slice(-8), n = recent.length;
+    const all = Object.entries(byDay).map(([date, amount]) => ({ date, amount })).sort((a, b) => (a.date < b.date ? -1 : 1)), n = Math.min(8, all.length);
     if (n < 2) return null;
     // A bigger first payment is usually back pay from when it was set up, so it says nothing about the next one.
     const later = all.slice(1).map((p) => p.amount), norm1 = usualOf(later), setup = n >= 3 && all[0].amount > (norm1 ?? Math.max(...later) * 1.5) ? all[0] : null;
-    const benefit = payments.some((t) => /\b(dwp|sss|pip|csp|adp|esa|jsa|universal credit|child benefit)\b/i.test(t.desc || ''));
+    // Universal Credit is the one that really is monthly.
+    const benefit = payments.some((t) => /\b(dwp|sss|pip|csp|adp|esa|jsa|child benefit)\b/i.test(t.desc || '') && !/\b(universal credit|uc)\b/i.test(t.desc)), told = said === 'month' || STEP[said] ? said : null;
+    // Back pay comes whenever it's sorted out, so its date says nothing about the rest either.
+    const recent = all.slice(-8).filter((p) => p !== setup || !(benefit || told));
     // The longest recent run with a steady rhythm. The first payment or two, or last year's, can be out of step.
-    const runs = recent.slice(0, -1).map((_, i) => rhythm(recent.slice(i), benefit));
+    const runs = told ? [{ list: recent, gaps: recent.slice(1).map((p, i) => daysBetween(recent[i].date, p.date)), every: told, step: STEP[told] || 30.44, grid: STEP[told] ? inStep(recent, STEP[told]) : null, skips: false }] : recent.slice(0, -1).map((_, i) => rhythm(recent.slice(i), benefit));
     const enough = (r, i) => r.list.length >= 4 || (i <= 1 && (r.list.length === 3 || n <= 3));
     const r = runs.find((x, i) => x.step && !x.skips && enough(x, i)) || runs.find((x) => x.step && x.list.length >= 3) || runs[0];
     const { list, gaps, every, step, skips, grid } = r, last = list[list.length - 1].date, mid = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
@@ -484,7 +498,7 @@
     // Two incomes that have been merged are worked out once, under the first.
     const taken = [];
     return (incomes || []).filter((x) => { if (taken.some((fits) => fits(x.name) || fits(x.key))) return false; taken.push(paidBy([x.key], any, names, [x.name])); return true; }).map((x, i) => {
-      const sure = payFrom(taken[i]), paid = any.filter((t) => sure(t) || (taken[i](t.desc) && (t.cat || learned[merchant(t.desc)]) === 'Income')), p = incomePattern(paid, now), acc = paid.reduce((a, t) => (!a || t.date >= a.date ? t : a), null)?.acc || x.acc || null;
+      const sure = payFrom(taken[i]), paid = any.filter((t) => sure(t) || (taken[i](t.desc) && (t.cat || learned[merchant(t.desc)]) === 'Income')), p = incomePattern(paid, now, x.often), acc = paid.reduce((a, t) => (!a || t.date >= a.date ? t : a), null)?.acc || x.acc || null;
       if (p) return until({ ...x, ...p, acc, name: x.hand ? x.name : payerName(x.name), paid, count: x.count || (p.skips || p.every === 'varies' ? 'none' : 'low') });
       const every = GAP[x.every] ? x.every : 'varies', dates = x.next && every !== 'varies' ? datesOf({ every, next: x.next }, now, addDays(now, 400), paid.reduce((d, t) => (t.date > d ? t.date : d), '') || null) : x.next >= now ? [x.next] : [];
       const amount = x.amount || paid[0]?.amount || 0;

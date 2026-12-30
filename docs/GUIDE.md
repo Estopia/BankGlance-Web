@@ -167,7 +167,7 @@ Who pays you, how often and how much to expect.
 - **Is this income?:** Regular payments to you that look like pay. Say no to friends paying you back.
 - **Something missing?:** Type a name or amount to find a payment, then press Why? to see whether it counts as income and what to change if not.
 - **Add one yourself:** For pay that hasn't been read yet. After two or three payments the real dates and amounts take over.
-- **Your income:** For pay that changes, choose whether to plan on the usual or lowest amount, or the average. You can also leave one out.
+- **Your income:** For pay that changes, choose whether to plan on the usual or lowest amount, or the average. You can also leave one out. If it has the wrong timing, such as monthly for something paid every 4 weeks, pick how often it comes.
 - **Month by month:** What came in each month. This month is only part done.
 
 ### Income: Payslip

@@ -62,7 +62,12 @@ site(async ({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev
     await tab('income'); t = await text(); await shot(web, 'income-first');
     for (const w of [/Looks like you get/, /Bright Studio[^]*Every 2 weeks, sometimes skipped\. Worked out from the last 5 payments/, /£280\.00\s+lowest, up to £520\.00/]) assert.match(t, w);
     await ev(web, `document.querySelector('[aria-label="Yes, Bright Studio is income"]').click()`); await until(web, 'income accepted', `/Your income[^]*Bright Studio[^]*Next: /.test(document.querySelector('main').innerText)`);
-    await ev(web, `(()=>{const s=document.querySelector('[aria-label^="How much of Bright"]');s.value='avg';s.dispatchEvent(new Event('change',{bubbles:true}))})()`); for (let i = 0; i < 100 && (await state()).incomes[0].count !== 'avg'; i++) await sleep(50); assert.equal((await state()).incomes[0].count, 'avg');
+    await ev(web, `(()=>{const s=document.querySelector('[aria-label^="How much of Bright"]');s.value='avg';s.dispatchEvent(new Event('change',{bubbles:true}))})()`); for (let i = 0; i < 100 && (await state()).incomes[0].count !== 'avg'; i++) await sleep(50);
+    // Says how often it comes, sees that on the page, then goes back to working it out.
+    const pace = (v) => ev(web, `(()=>{const s=document.querySelector('[aria-label^="How often Bright"]');s.value='${v}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    await pace('4weeks'); for (let i = 0; i < 100 && !(await ev(web, "document.body.innerText.includes('You said how often')")); i++) await sleep(50);
+    const paced = [(await state()).incomes[0].often, await ev(web, "/Every 4 weeks\\. You said how often/.test(document.body.innerText)")]; if (paced.join() !== '4weeks,true') throw new Error('how often: ' + paced);
+    await pace(''); for (let i = 0; i < 100 && (await state()).incomes[0].often; i++) await sleep(50); if ((await state()).incomes[0].often) throw new Error('how often was kept'); assert.equal((await state()).incomes[0].count, 'avg');
     await tab('plan'); assert.match(await text(), /Bright Studio[^]*\+£384\.00/); await tab('income');
     await ev(web, `(()=>{const f=[...document.querySelectorAll('form')].find(f=>f.elements.every);f.elements.name.value='New Client';f.elements.amount.value='200';f.elements.next.value=BG.addDays(BG.today(),5);f.requestSubmit()})()`); await until(web, 'typed in', `/New Client[^]*Typed in by you/.test(document.querySelector('main').innerText)`);
     // Forecast: something tried shows its effect and isn't saved, switching pay off and the daily amount.
