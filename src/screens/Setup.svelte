@@ -7,7 +7,7 @@
   import { GROUPS, pagesOf, isOn } from '../modules.js';
   import Backup from '../lib/Backup.svelte';
   import Badge from '../lib/Badge.svelte';
-  import PinForm from '../lib/PinForm.svelte';
+  import LockForm from '../lib/LockForm.svelte';
   import GoBack from '../lib/GoBack.svelte';
   import LookForm from '../lib/LookForm.svelte';
   import KeysForm from '../lib/KeysForm.svelte';
@@ -99,7 +99,7 @@
     <div class="controls below">
       <button class="bad" onclick={() => confirm('Delete every account, transaction and setting from BankGlance? This cannot be undone.') && go('wipe', {}, 'Everything deleted')}>Delete everything</button>
     </div>
-    <p class="muted small below">Your data is kept in this Chrome profile and is not encrypted. Anyone who can use your computer account could read it.</p>
+    <p class="muted small below">{link.lock === 'password' ? 'Your data is kept in this Chrome profile, encrypted with your password.' : 'Your data is kept in this Chrome profile and is not encrypted. Anyone who can use your computer account could read it.'}</p>
     <p class="muted small">Connected to BankGlance {link.version}. To disconnect this website, use the BankGlance button in Chrome's toolbar.</p>
   </section>
   <MenuCard groups={GROUPS} {isOn} />
@@ -118,7 +118,7 @@
     <div class="alerts"><label class="check split-off"><input type="checkbox" checked={!!S.alerts?.amounts} onchange={(e) => go('setAlerts', { kind: 'amounts', on: e.target.checked }, 'Saved')} />Show names and amounts in them</label></div>
     {#if S.alerts?.low}<h3 class="below">Warn me about a low account</h3>{#key S.low}<form id="low" onsubmit={low} novalidate><label>If it could drop below<input name="under" inputmode="decimal" autocomplete="off" value={pounds(S.low?.under || 0) || '0.00'} style="width:120px" /></label><label>In the next<select name="days">{#each [1, 2, 3, 5, 7, 14] as n (n)}<option value={n} selected={n === (S.low?.days || 3)}>{plural(n, 'day')}</option>{/each}</select></label><button>Save</button></form>{/key}<p class="muted small below">Counts what's due and what you usually spend from each everyday account. At most one a week for each.</p>{/if}
     {#if S.alerts?.stale}<h3 class="below">Remind me about a bank after</h3><div class="alerts wide banks">{#each banks as b (b)}<label>{b}<select aria-label="Remind me about {b}" value={String(S.stale?.[b] ?? 7)} onchange={(e) => go('setStale', { bank: b, days: +e.target.value }, 'Saved')}>{#each [2, 3, 5, 7, 14, 30] as n (n)}<option value={String(n)}>{n} days</option>{/each}<option value="0">Never</option></select></label>{/each}</div><p class="muted small below">Press the notification to open that bank's login page. You still log in yourself.</p>{/if}
-    <p class="muted small below">Checked every hour while Chrome is open, and each one shows once. If nothing appears, allow Chrome in your Mac's notification settings.</p>
+    <p class="muted small below">Checked every hour while Chrome is open, and each one shows once.{link.keeps ? ' They are worked out up to two weeks ahead each time you open this website.' : ''} If nothing appears, allow Chrome in your Mac's notification settings.</p>
   </section>
 </div>
 <div class="stack side">
@@ -127,7 +127,7 @@
     <div class="groups">{#each GROUPS as g (g.name)}{const list = $derived(g.modules.filter((m) => !m.fixed))}{#if list.length}<div><h3>{g.name}</h3><div class="alerts">{#each list.flatMap(pagesOf) as m (m.id)}<label class={['check', m.up && 'under']}><input type="checkbox" aria-label={m.name} checked={isOn(m, S.off)} disabled={!!m.up && !!S.off?.[m.up.id]} onchange={(e) => go('setModule', { id: m.id, on: e.target.checked }, e.target.checked ? `${m.name} is on` : `${m.name} is off`)} /><span>{m.name}<span class="sub">{m.about}</span></span></label>{/each}</div></div>{/if}{/each}</div>
   </section>
   <section class="card" id="back"><h2>Go back a day</h2><GoBack /></section>
-  <section class="card" id="pin"><h2>PIN lock</h2><PinForm /></section>
+  <section class="card" id="pin"><h2>Lock</h2><LockForm /></section>
   <section class="card" id="hours"><h2>Hours of work</h2><p class="small">Type what an hour of work pays you after tax, and prices also show as time. Leave it empty to turn it off.</p>{#key S.hourly}<form onsubmit={hourly} novalidate><label>An hour pays<input name="hour" inputmode="decimal" autocomplete="off" placeholder="11.50" value={S.hourly ? pounds(S.hourly) : ''} style="width:120px" /></label><button>Save</button></form>{/key}</section>
 </div>
 </div>

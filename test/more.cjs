@@ -1,7 +1,7 @@
 // The newer features, apart from the rest so both can run at the same time. Run `npm run build` first.
 const assert = require('assert/strict'), site = require('./site.cjs');
 
-site(async ({ ext, dash, web, state, SITE, errors, sleep, send, ev, until, open, shot, toured, raw, text, at, tab, click, click2, main }) => {
+site(async ({ ext, dash, web, state, SITE, errors, sleep, send, ev, until, open, shot, toured, raw, old, text, at, tab, click, click2, main }) => {
     await ev(dash, `chrome.storage.local.set({site:true})`); await until(web, 'connects', `!!document.querySelector('nav a')`);
     await ev(web, `(()=>{const was=URL.createObjectURL;URL.createObjectURL=(b)=>{b.text().then(t=>window.saved=t);return was.call(URL,b)}})()`);
     const send2 = (sel, v) => ev(web, `(()=>{const f=[...document.querySelectorAll(${JSON.stringify(sel)})].at(-1);for(const [k,x] of Object.entries(${JSON.stringify(v)})){const e=f.elements[k];if(e.type==='checkbox')e.checked=x;else e.value=x.startsWith?.('+')?BG.addDays(BG.today(),+x.slice(1)):x;}f.requestSubmit()})()`);
@@ -55,5 +55,6 @@ site(async ({ ext, dash, web, state, SITE, errors, sleep, send, ev, until, open,
     await ev(web, `dispatchEvent(new KeyboardEvent('keydown',{key:'h',bubbles:true}))`);
     // The new cards on Home, and the weekly limit in the popup.
     await raw('setHome', { cards: ['limit', 'onday', 'boss', 'fortnight'].map((id) => ({ id })) }); await tab('home'); await until(web, 'new cards', main('/Weekly limit[^]*On this day[^]*A month ago[^]*A year ago[^]*Boss battle[^]*Next two weeks/')); await shot(web, 'newest-cards');
+    if (!old) return;
     const mini = await open(`chrome-extension://${ext}/popup.html`); await until(mini, 'the limit in the popup', `/left this week|over your weekly limit/.test(document.body.innerText)`); await shot(mini, 'popup-limit');
 });

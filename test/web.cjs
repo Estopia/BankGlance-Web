@@ -1,23 +1,23 @@
 // Every feature, one after another. Run `npm run build` first.
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), site = require('./site.cjs');
 
-site(async ({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev, until, open, shot, toured, raw, text, at, tab, click, click2, main, screens }) => {
+site(async ({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev, until, open, shot, toured, raw, wire, old, text, at, tab, click, click2, main, screens }) => {
     // Until it's connected the website gets nothing and can change nothing.
     await until(web, 'asks to connect', `document.body.innerText.includes('Connect BankGlance')`);
     assert.doesNotMatch(await ev(web, 'document.documentElement.outerHTML'), /FlexOne|TESCO/);
-    let r = await raw('wipe'); assert.equal(r.ok, false); assert.match(r.error, /not connected/); assert.equal(Object.keys((await state()).accounts).length, 13, 'nothing wiped');
+    let r = await wire('wipe'); assert.equal(r.ok, false); assert.match(r.error, /not connected/); assert.equal(Object.keys((await state()).accounts).length, 13, 'nothing wiped');
     // Another program on this computer, on a different port, gets no answer at all.
     const other = await open('http://localhost:5199/app'); await sleep(2200);
     await ev(dash, `chrome.storage.local.set({site:true})`);
     await until(web, 'connects by itself', `document.body.innerText.includes('Safe to spend')`);
     assert.match(await ev(other, 'document.body.innerText'), /Add BankGlance to Chrome first/); assert.doesNotMatch(await ev(other, 'document.body.innerText'), /FlexOne/);
-    assert.equal((await raw('capture', { bank: 'Nationwide', page: { tiles: [] } })).ok, false, 'only bank pages can add readings');
+    assert.equal((await wire('capture', { bank: 'Nationwide', page: { tiles: [] } })).ok, false, 'only bank pages can add readings');
 
     // The front page is only words: it never gets the data, even while the app is connected. Old links to screens still work.
     const front = await open(SITE + '/#how'); await until(front, 'the front page', `document.querySelectorAll('main > section').length>5`);
     assert.equal(await ev(front, `new Promise(r=>{let got='nothing';addEventListener('message',e=>{if(e.data?.from==='bankglance-extension')got=e.data.type});postMessage({from:'bankglance-site',type:'hello'},location.origin);setTimeout(()=>r(got),500)})`), 'nothing');
     assert.equal(await ev(front, `[...document.images].every(i=>i.alt||i.closest('.brand'))&&[...document.querySelectorAll('a[href^="#"]')].every(a=>document.querySelector(a.hash))`), true, 'pictures described, links land');
-    const old = await open(SITE + '/#spend'); await until(old, 'an old link', `location.pathname+location.hash==='/app#spend'`);
+    const link = await open(SITE + '/#spend'); await until(link, 'an old link', `location.pathname+location.hash==='/app#spend'`);
     const rules = await open(SITE + '/privacy'); await until(rules, 'the privacy policy', `/isn't encrypted there/.test(document.body.innerText)`);
 
     // Bank text is shown as text, and a new account saves from here.
@@ -28,7 +28,7 @@ site(async ({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev
 
     // The same daily amount as the extension's own dashboard.
     await tab('spend');
-    const daily = await ev(dash, `(show('spend'),document.querySelector('.big').textContent)`); assert.equal(await ev(web, `document.querySelector('.big').textContent`), daily); assert.match(await text(), /Spending so far\s+£[\d.,]+ in \d+ days?/);
+    const daily = await ev(web, `document.querySelector('.big').textContent`); if (old) assert.equal(daily, await ev(dash, `(show('spend'),document.querySelector('.big').textContent)`)); assert.match(await text(), /Spending so far\s+£[\d.,]+ in \d+ days?/);
     await ev(web, `(()=>{const i=document.querySelector('input[placeholder="£0.00"]');i.value='50';i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(50); assert.match(await text(), /You'd have £|more than you have/);
     await tab('everything'); assert.match(await text(), /Coming up[^]*Into Flex Regular Saver[^]*Latest payments/); assert.match(await text(), /The dashed part is an estimate|Over time/); assert.ok(await ev(web, `document.querySelectorAll('.chart path.line').length`) > 0);
     await ev(web, `document.querySelector('[aria-label$="edit the balance for Premium Bonds"]').click()`); await sleep(80);
@@ -309,7 +309,7 @@ site(async ({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev
     await tab('receipts'); await shot(web, 'receipts-first'); await ev(web, `(async()=>{const c=document.createElement('canvas');c.width=2400;c.height=3000;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,2400,3000);x.fillStyle='#222';x.font='160px sans-serif';for(let i=0;i<12;i++)x.fillText('MADE UP SHOP '+i,200,300+i*210);const b=await new Promise(r=>c.toBlob(r)),d=new DataTransfer();d.items.add(new File([b],'r.png',{type:'image/png'}));const f=document.querySelector('#add form');f.elements.photo.files=d.files;f.elements.name.value='Headphones';f.elements.amount.value='79.99';f.elements.on.value=BG.addDays(BG.today(),-20);f.elements.back.value=BG.addDays(BG.today(),2);f.elements.cover.value=BG.addDays(BG.today(),300);f.requestSubmit()})()`);
     await until(web, 'photo shows', `document.querySelector('.pic img')?.naturalWidth===1280`); await shot(web, 'receipts'); const rec = (await state()).receipts[0]; assert.equal(rec.photo, true); assert.ok(!JSON.stringify(await state()).includes('data:image')); const stored = () => ev(dash, `chrome.storage.local.get(null).then(x=>Object.keys(x).filter(k=>k.startsWith('photo:')))`); assert.deepEqual(await stored(), ['photo:' + rec.id]);
     await ev(web, `document.querySelector('.pic').click()`); await until(web, 'opens', `!!document.querySelector('.full img')`); await shot(web, 'receipt-open'); await ev(web, `document.querySelector('.full button').click()`); await tab('home'); assert.match(await text(), /Last chance to return Headphones/);
-    assert.match(await ev(dash, `chrome.runtime.sendMessage({type:'op',op:'photo',args:{id:'${rec.id}',data:'data:text/html;base64,AAAA'}}).then(r=>r.error)`), /can't be used/);
+    assert.match((await raw('photo', { id: rec.id, data: 'data:text/html;base64,AAAA' })).error, /can't be used/);
     // A locked backup takes the photos along.
     await tab('setup'); await ev(web, 'window.saved=null'); await fill('[name=one]', { one: 'correct horse', two: 'correct horse' }); await until(web, 'backup with photos', '!!window.saved'); assert.ok(await ev(web, `BGLock.unlock(JSON.parse(window.saved),'correct horse').then(s=>s.photos['${rec.id}'].startsWith('data:image/jpeg'))`));
     // The month on a page.
@@ -335,11 +335,11 @@ site(async ({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev
     await tab('setup'); const paint = async (label) => { await ev(web, `[...document.querySelectorAll('#look button')].find(b=>(b.getAttribute('aria-label')||b.textContent)==='${label}').click()`); await sleep(60); };
     const reads = () => ev(web, `(()=>{const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),e=document.createElement('i');document.body.append(e);const v=(n)=>{e.style.color='var(--'+n+')';c.fillStyle=getComputedStyle(e).color;c.fillRect(0,0,1,1);const l=[...c.getImageData(0,0,1,1).data].slice(0,3).map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4);return .2126*l[0]+.7152*l[1]+.0722*l[2]},r=(a,b)=>{const [x,y]=[v(a),v(b)].sort((p,q)=>q-p);return +((x+.05)/(y+.05)).toFixed(2)};const o={button:r('button','on-button'),ink:r('ink','card'),soft:r('soft','card'),softPage:r('soft','page'),good:r('good','card'),bad:r('bad','card'),shows:r('button','card')};e.remove();return o})()`);
     for (const mode of ['Light', 'Dark', 'Extra black']) { await paint(mode); for (const a of ['Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Yellow']) { await paint(a); const c = await reads(); for (const k in c) assert.ok(c[k] >= (k === 'shows' ? 3 : 4.5), `${mode} ${a} ${k} ${c[k]}`); } }
-    await until(web, 'look saved', `document.documentElement.dataset.mode==='black'`); await sleep(200); assert.deepEqual((await state()).look, { mode: 'black', accent: 'yellow', icons: 'emoji' }); await paint('Teal'); await sleep(200); await shot(web, 'black-setup'); await tab('home'); await shot(web, 'black-home'); await tab('setup'); await paint('Yellow'); await paint('Match this computer'); await sleep(200);
+    await until(web, 'look saved', `document.documentElement.dataset.mode==='black'`); for (let i = 0; i < 100 && (await state()).look?.accent !== 'yellow'; i++) await sleep(50); assert.deepEqual((await state()).look, { mode: 'black', accent: 'yellow', icons: 'emoji' }); await paint('Teal'); await sleep(200); await shot(web, 'black-setup'); await tab('home'); await shot(web, 'black-home'); await tab('setup'); await paint('Yellow'); await paint('Match this computer'); await sleep(200);
     // H hides every amount on every screen, but is only a letter while typing.
     const all = await screens();
     const press2 = (sel) => ev(web, `(document.querySelector(${JSON.stringify(sel)})||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'h',bubbles:true}))`);
-    await tab('transactions'); await press2('main input[type=search]'); await sleep(50); assert.match(await text(), /£\d/); await press2('body'); await until(web, 'hidden', `document.documentElement.hasAttribute('data-hidden')`); await sleep(100); const mini = await open(`chrome-extension://${ext}/popup.html`); await until(mini, 'popup hides too', `/each day[^]*£•••/.test(document.body.innerText)`); assert.doesNotMatch(await ev(mini, 'document.body.innerText'), /£\d/); assert.match(await ev(mini, 'document.body.innerText'), /Next to go out/); await shot(mini, 'popup-hidden');
+    await tab('transactions'); await press2('main input[type=search]'); await sleep(50); assert.match(await text(), /£\d/); await press2('body'); await until(web, 'hidden', `document.documentElement.hasAttribute('data-hidden')`); await sleep(100); if (old) { const mini = await open(`chrome-extension://${ext}/popup.html`); await until(mini, 'popup hides too', `/each day[^]*£•••/.test(document.body.innerText)`); assert.doesNotMatch(await ev(mini, 'document.body.innerText'), /£\d/); assert.match(await ev(mini, 'document.body.innerText'), /Next to go out/); await shot(mini, 'popup-hidden'); }
     // Fixed amounts that say nothing about you are fine.
     const FIXED = /£1,000, basic rate taxpayer|£500, higher rate taxpayer|£0, additional rate taxpayer|(under|and|of|won) £\d+( or more)?|Put away £\d+|each £1\b|(Under|passed|passing|than the|The|is) £1,000\b|£100,000|the next £100$|£25\b|^£[15]$/gm;
     for (const x of all) { await tab(x); const shows = await ev(web, `[document.querySelector('main').innerText,...[...document.querySelectorAll('main [aria-label],main [title]')].map(e=>(e.getAttribute('aria-label')||'')+' '+(e.title||''))].join('\\n')`); assert.deepEqual((shows.replace(FIXED, '').match(/.*£[\d,.]*\d.*/g) || []).slice(0, 5), [], `${x} still shows amounts`); if (x === 'home') await shot(web, 'hidden-home'); }
@@ -354,5 +354,5 @@ site(async ({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev
     await tab('spend'); await sleep(50); const dailyNow = await ev(web, `document.querySelector('main .big').textContent`);
     // Disconnecting clears the page straight away.
     await ev(dash, `chrome.storage.local.set({site:false})`); await until(web, 'disconnects', `document.body.innerText.includes('Connect BankGlance')`); assert.doesNotMatch(await ev(web, 'document.body.innerText'), /FlexOne/);
-    const pop = await open(`chrome-extension://${ext}/popup.html`); await until(pop, 'popup', `document.body.innerText.includes('Connect and open website')`); assert.match(await ev(pop, 'document.body.innerText'), new RegExp(dailyNow.replace(/[.£]/g, '\\$&'))); await shot(pop, 'popup');
+    const pop = await open(`chrome-extension://${ext}/popup.html`); await until(pop, 'popup', `/Connect and open/.test(document.body.innerText)`); if (!old) assert.doesNotMatch(await ev(pop, 'document.body.innerText'), /£\d/, 'the popup is only about reading'); else assert.match(await ev(pop, 'document.body.innerText'), new RegExp(dailyNow.replace(/[.£]/g, '\\$&'))); await shot(pop, 'popup');
 });

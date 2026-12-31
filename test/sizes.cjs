@@ -1,4 +1,4 @@
-// Every screen and its tour at five sizes, using full.json: made-up data with something in every screen. Run `npm run build` first.
+// Every screen and its tour at five sizes, using full.json: made-up data with something in every screen. Run `npm run build` first. SIZES=dark,wide does only those.
 const assert = require('assert/strict'), site = require('./site.cjs'), full = require('./full.json');
 
 site(async ({ dash, web, SITE, sleep, send, ev, until, open, shot, at, screens }) => {
@@ -46,8 +46,8 @@ site(async ({ dash, web, SITE, sleep, send, ev, until, open, shot, at, screens }
           const b=q('dialog .guide .row .primary');if(b.innerText==='Done'){o.more=+(/(\\d+) more part/.exec(q('dialog .guide').innerText)?.[1]||(/One more part/.test(q('dialog .guide').innerText)?1:0));b.click();break}b.click()}
         await wait(()=>!q('dialog'))}return out})()`);
     // Each size has its own tab, all at once.
-    await Promise.all([['dark', 1300, 'dark'], ['light', 1300, 'light'], ['narrow', 390, 'light'], ['laptop', 1700, 'dark'], ['wide', 3420, 'dark']].map(async ([look, width, scheme]) => {
-      const s = await open(SITE + '/app'); await until(s, 'opens ' + look, `!!document.querySelector('nav a[aria-current]')&&!!document.querySelector('main .card')`);
+    await Promise.all([['dark', 1300, 'dark'], ['light', 1300, 'light'], ['narrow', 390, 'light'], ['laptop', 1700, 'dark'], ['wide', 3420, 'dark']].filter(([look]) => !process.env.SIZES || process.env.SIZES.split(',').includes(look)).map(async ([look, width, scheme]) => {
+      const s = await open(SITE + '/app'); await until(s, 'opens ' + look, `!!document.querySelector('nav a[aria-current]')&&!!document.querySelector('main .card')&&!!document.querySelector('.read')`);
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }, s);
       await send('Emulation.setDeviceMetricsOverride', { width, height: width > 3000 ? 1380 : 900, deviceScaleFactor: 1, mobile: false }, s);
       // A tab in the background only takes in its new size once it's drawn.

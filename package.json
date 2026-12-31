@@ -12,7 +12,7 @@
     "guide": "node scripts/guide.js",
     "pictures": "node pictures/take.cjs",
     "deploy": "wrangler deploy",
-    "test": "node scripts/sync.js --check && node scripts/guide.js --check && node test/all.cjs"
+    "test": "node scripts/sync.js --check && node scripts/guide.js --check && node --test test/unit/*.test.js && node test/all.cjs"
   },
   "devDependencies": {
     "@fontsource-variable/hanken-grotesk": "6.0.0",

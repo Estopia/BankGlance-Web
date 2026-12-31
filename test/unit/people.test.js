@@ -1,0 +1,46 @@
+const test = require('node:test'), assert = require('node:assert/strict');
+for (const f of ['text', 'core', 'plans', 'fun', 'watch', 'more', 'extra', 'play', 'days', 'earn', 'keep']) require(`../../shared/${f}.js`);
+const B = require('../../shared/core.js'), { ops, empty, canUndo } = require('../../shared/ops.js'), P = require('../../shared/plans.js'), F = require('../../shared/fun.js'); require('../../shared/watch.js'); require('../../shared/more.js'); require('../../shared/extra.js'); require('../../shared/play.js');
+const D = require('../../shared/days.js'); require('../../shared/earn.js');
+const now = '2026-12-29', copy = (x) => JSON.parse(JSON.stringify(x)), acc = (id, kind = 'everyday', more = {}) => ({ id, name: id, bank: 'Bank ' + id, kind, balance: 100000, balanceAt: now, txAt: now, ...more });
+const make = (rows, accounts = [acc('c')]) => { const s = empty(); for (const a of accounts) s.accounts[a.id] = a; s.tx = rows.map(([date, amount, desc, a = 'c'], i) => ({ id: 't' + i, acc: a, date, amount, desc })); return s; };
+const I = (s) => { const accounts = Object.values(s.accounts), tx = B.settle(s); return { ...s, accounts, tx, transfers: B.markTransfers(tx, accounts), bills: P.billsOf(s, now) }; };
+const after = (bal, pays) => { const b = { ...bal }; for (const p of pays) { assert.ok(p.amount > 0); b[p.from] += p.amount; b[p.to] -= p.amount; } return Object.values(b).every((n) => n === 0); };
+
+test('groups: the fewest payments, and always even afterwards', () => {
+  assert.equal(D.fewest({ a: -500, b: 500, c: -300, d: 300 }).length, 2); assert.equal(D.fewest({ a: -5, b: -5, c: 3, d: 7 }).length, 3); assert.deepEqual(D.fewest({ a: 0 }), []);
+  // Biggest-first alone needs five here. 6 = 6 and 5 + 4 = 9 keep it to three.
+  const t = { a: -600, b: 600, c: -500, d: -400, e: 900 }; assert.equal(D.fewest(t).length, 3); assert.ok(after(t, D.fewest(t)));
+  let seed = 7; const r = (n) => (seed = (seed * 16807) % 2147483647) % n;
+  for (let k = 0; k < 150; k++) { const n = 2 + r(8), b = {}; let left = 0; for (let i = 0; i < n - 1; i++) { b['p' + i] = r(2001) - 1000; left -= b['p' + i]; } b.z = left; const pays = D.fewest(b); assert.ok(after(b, pays)); assert.ok(pays.length <= Math.max(0, Object.values(b).filter(Boolean).length - 1)); }
+  const big = Object.fromEntries(Array.from({ length: 11 }, (_, i) => ['p' + i, (i % 2 ? 1 : -1) * (100 + i)])); big.z = -Object.values(big).reduce((a, b) => a + b, 0); const t0 = Date.now(); assert.ok(after(big, D.fewest(big))); assert.ok(Date.now() - t0 < 500, 'quick with 12 people');
+});
+test('groups: pennies that do not divide, unequal shares, paying back and settling through Who owes who', () => {
+  const s = make([]), { id } = ops.saveGroup(s, { name: 'Trip', people: [{ name: 'Ann Lee' }, { name: 'Bob Ray' }] }), g = s.groups[0], [me, ann, bob] = g.people.map((p) => p.id), get = () => D.groupSettle(I(s), g, s.debts);
+  ops.saveShared(s, { group: id, what: 'Food', amount: 1000, by: me, who: [me, ann, bob], date: '2026-12-20' }); assert.equal(Object.values(D.partsOfCost(g.costs[0])).reduce((a, b) => a + b), 1000); assert.equal(Object.values(get().balance).reduce((a, b) => a + b), 0); assert.deepEqual(get().balance, { [me]: 666, [ann]: -333, [bob]: -333 });
+  assert.throws(() => ops.saveShared(s, { group: id, what: 'Taxi', amount: 900, by: ann, shares: { [me]: 500, [bob]: 300 } }), /add up/); ops.saveShared(s, { group: id, what: 'Taxi', amount: 900, by: ann, shares: { [me]: 500, [bob]: 400 } }); assert.deepEqual(get().balance, { [me]: 166, [ann]: 567, [bob]: -733 }); assert.equal(get().total, 1900);
+  const mine = get().pays.find((p) => p.mine); assert.equal(mine.from, bob); ops.groupOwe(s, { group: id, person: bob, who: 'BOB RAY', amount: mine.amount, dir: 1 }, '2026-12-21'); assert.ok(get().pays.find((p) => p.mine).same); s.tx.push({ id: 'in', acc: 'c', date: '2026-12-22', amount: mine.amount, desc: 'BOB RAY' });
+  assert.equal(get().links[0].done, true); assert.equal(get().balance[me], 0); assert.ok(!get().pays.some((p) => p.mine)); const last = get().pays[0]; ops.saveShared(s, { group: id, amount: last.amount, by: last.from, who: [last.to], back: true }); assert.deepEqual(get().pays, []); assert.equal(get().total, 1900, 'paying back is not a new cost');
+  assert.throws(() => ops.saveGroup(s, { id, name: 'Trip', people: [{ id: ann, name: 'Ann Lee' }] }), /Bob Ray is part/); assert.throws(() => ops.saveGroup(s, { name: 'X', people: Array.from({ length: 12 }, (_, i) => ({ name: 'P' + i })) }), /12 people/); assert.throws(() => ops.saveGroup(s, { name: 'X', people: [{ name: 'Al' }, { name: 'al' }] }), /same name/);
+  const z = empty(), b = copy(s); b.groups[0].costs.push({ id: 'bad', what: 'x', amount: 5, by: 'nobody', who: [me], date: now }); ops.restore(z, { data: b }); assert.deepEqual(z.groups, copy(s.groups)); ops.removeDebt(s, { id: s.debts[0].id }); assert.equal(g.links.length, 0);
+});
+test('was it worth it: cost each time, and what has sat for a month', () => {
+  const s = make([['2026-12-01', -20000, 'BIKE WORKS'], ['2026-12-02', -900, 'SMALL']]), subs = [{ key: 'gym', name: 'GYM', amount: 3000 }, { key: 'tv', name: 'TV', amount: 1000 }], get = (n = now) => D.perUse(I(s), subs, s.uses, s.usesFrom, n);
+  assert.ok(get().subs.every((x) => !x.idle), 'nothing stands out before you start'); ops.used(s, { key: 'gym' }, '2026-12-20'); ops.used(s, { key: 'gym' }, '2026-12-28'); ops.used(s, { key: 'tx:t0' }, now); ops.used(s, { key: 'tx:t0' }, now); ops.used(s, { key: 'tx:none' }, now); assert.equal(s.uses['tx:none'], undefined);
+  let r = get(); assert.equal(r.subs.find((x) => x.key === 'gym').each, 1500); assert.deepEqual(r.big.map((x) => [x.key, x.each]), [['tx:t0', 10000]]); r = get('2027-02-01'); assert.ok(r.subs.every((x) => x.idle)); ops.unused(s, { key: 'gym' }); assert.equal(get().subs.find((x) => x.key === 'gym').each, 3000); ops.hideUse(s, { key: 'tv', on: true }); assert.deepEqual(get().hidden.map((x) => x.key), ['tv']);
+  const z = empty(), b = copy(s); b.uses.gym.on.push('junk'); ops.restore(z, { data: b }); assert.deepEqual(z.uses, s.uses); ops.deleteTx(s, { id: 't0' }); assert.equal(s.uses['tx:t0'], undefined);
+});
+test('on this day: a short month, and a day that was never read', () => {
+  const s = make([['2026-01-31', -100, 'OPEN'], ['2026-02-28', -700, 'GREGGS'], ['2026-03-31', -50, 'NOW']]); let [m, y] = D.onThisDay(I(s), '2026-03-31'); assert.deepEqual([m.date, m.read, m.spent, y.date, y.read], ['2026-02-28', true, 700, '2025-03-31', false]); assert.equal(y.total, null);
+});
+const months = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11'], rows = months.flatMap((m, i) => [[`${m}-01`, -100, 'OPEN'], [`${m}-10`, -5000, 'GREGGS'], [`${m}-11`, i === 4 ? -9000 : -6000, 'TESCO STORES'], [`${m}-30`, -100, 'OPEN']]);
+test('boss: the category furthest over, kept all month, and only decided once it is all read', () => {
+  const s = make([...rows, ['2026-12-05', -1000, 'TESCO STORES']]), o = I(s), f = D.findBoss(o, '2026-12'); assert.deepEqual([f.cat, f.usual], ['Groceries', 6000]); ops.meetBoss(s, f, now); ops.meetBoss(s, { ...f, cat: 'Fun' }, now); assert.equal(s.bosses.length, 1); assert.equal(canUndo('meetBoss'), false);
+  let b = D.boss(I(s), s.bosses, now); assert.equal(b.now.state, 'going'); assert.ok(b.now.health > 0 && b.now.health < 20, String(b.now.health)); s.tx.push({ id: 'x', acc: 'c', date: '2026-12-20', amount: -5000, desc: 'TESCO STORES' }); assert.equal(D.boss(I(s), s.bosses, now).now.health, 100, 'spending more heals it');
+  assert.equal(D.boss(I(s), s.bosses, '2027-01-02').past[0].state, 'waiting'); s.accounts.c.txAt = '2027-01-02'; assert.equal(D.boss(I(s), s.bosses, '2027-01-02').past[0].state, 'lost'); s.tx.pop(); assert.equal(D.boss(I(s), s.bosses, '2027-01-02').past[0].state, 'won'); s.tx.find((t) => t.date === '2026-12-05').amount = -5400; assert.equal(D.boss(I(s), s.bosses, '2027-01-02').past[0].state, 'won', 'exactly a tenth under'); s.tx.find((t) => t.date === '2026-12-05').amount = -5401; assert.equal(D.boss(I(s), s.bosses, '2027-01-02').past[0].state, 'lost');
+  assert.equal(D.findBoss(I(make(rows.slice(12))), '2026-12'), null, 'needs three whole months');
+});
+test('town: earned buildings go up once and stay up', () => {
+  const s = make(rows, [acc('c'), acc('v', 'savings', { balance: 300000 }), acc('r', 'regular', { ends: '2026-06-01', balance: 0 })]); s.budgets = { Groceries: 10000 }; s.goals = [{ id: 'g', name: 'Bike', target: 20000, accs: ['v'] }]; const t = D.town(I(s), s, now), kinds = new Set(t.fresh.map((b) => b.kind)); for (const k of ['milestone', 'goal', 'saver', 'budget', 'quiet']) assert.ok(kinds.has(k), k);
+  ops.build(s, { list: [...t.fresh, { kind: 'castle', id: 'castle|1', on: now, about: 1 }] }); assert.equal(s.town.length, t.fresh.length); assert.deepEqual(D.town(I(s), s, now).fresh, []); s.accounts.v.balance = 0; s.goals = []; assert.equal(D.town(I(s), s, now).built.length, t.fresh.length); const z = empty(); ops.restore(z, { data: copy(s) }); assert.deepEqual(z.town, s.town); assert.deepEqual(ops.restore(z, { data: { v: 1, accounts: {}, tx: [] } }), undefined); assert.deepEqual([z.groups, z.town, z.bosses, z.uses], [[], [], [], {}], 'old backups still load');
+});

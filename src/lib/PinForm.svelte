@@ -20,6 +20,6 @@
   <label>Lock after<select name="mins">{#each [1, 5, 15, 30] as n (n)}<option value={n} selected={n === (link.pin || 5)}>{plural(n, 'minute')}</option>{/each}</select></label>
   <button class="primary">{link.pin ? 'Save' : 'Turn on'}</button>{#if link.pin}<button type="button" class="bad" onclick={off}>Switch off</button><button type="button" class="link small" onclick={() => (changing = false)}>Cancel</button>{/if}
 </form>{/if}
-<p class="muted small gap">Covers this website, the popup and the built-in dashboard. It stops people looking, but the data on this computer still isn't encrypted. Notifications still show.</p>
+<p class="muted small gap">Covers this website and the extension. It stops people looking, but the data on this computer still isn't encrypted. Notifications still show.</p>
 
 <style> input { width: 140px; } .gap { margin-top: 14px; } </style>

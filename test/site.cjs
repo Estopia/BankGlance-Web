@@ -18,7 +18,7 @@ module.exports = async (test) => {
   chrome.stdio[4].on('data', (c) => { buf += c; let i; while ((i = buf.indexOf('\0')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); if (m.id) { const w = wait.get(m.id); wait.delete(m.id); m.error ? w[1](new Error(JSON.stringify(m.error))) : w[0](m.result); } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description); else if (m.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true }, m.sessionId); } });
   const send = (method, params = {}, sessionId) => new Promise((a, b) => { wait.set(++id, [a, b]); chrome.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0'); });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const ev = async (s, expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, s); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+  const ev = async (s, expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, s); if (r.exceptionDetails) throw new Error(`During ${expression.slice(0, 160)}\n` + r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   const until = async (s, what, expression) => { for (let i = 0; i < 240; i++) { if (await ev(s, `!!document.body&&(${expression})`)) return; await sleep(25); } throw new Error(`never happened: ${what}\n${await ev(s, "(document.querySelector('main')||document.body).innerText")}`); };
   const open = async (url) => { const { targetId } = await send('Target.createTarget', { url }); const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }); await send('Runtime.enable', {}, sessionId); await send('Page.enable', {}, sessionId); return sessionId; };
   // Chrome hangs on pages taller than about 16,000 pixels, so those are taken with `whole` off.
@@ -29,7 +29,9 @@ module.exports = async (test) => {
     // A new install opens the website. That tab would sit in front of the test's own, so it's closed once it's been seen.
     let first; for (let i = 0; i < 200 && !first; i++) { await sleep(25); first = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'page' && t.url.endsWith('/app')); }
     assert.ok(first, 'a new install opens the website'); await send('Target.closeTarget', { targetId: first.targetId });
-    const dash = await open(`chrome-extension://${ext}/dashboard.html`); await until(dash, 'dashboard', `typeof BGOps==='object'`);
+    // Before 0.50 the extension made the changes and had a page of its own. Since then it only keeps things, so this page stands in for a second tab of the website.
+    const old = fs.existsSync(path.join(EXT, 'dashboard.html')), dash = await open(`chrome-extension://${ext}/${old ? 'dashboard.html' : 'manifest.json'}`);
+    if (!old) await require('./page.cjs')(ev, dash); await until(dash, 'the page that sets things up', `typeof BGOps==='object'`);
     // Made-up accounts and four months of payments.
     await ev(dash, `(async()=>{
       const s={...BGOps.empty(),started:true},o=BGOps.ops,T=BG.today(),M=(k,d)=>BGPlans.shiftMonth(T.slice(0,7),-k)+'-'+d;let n=0;
@@ -50,23 +52,26 @@ module.exports = async (test) => {
     const web = await open(SITE + '/app');
     const toured = async (list) => { await ev(web, `localStorage.setItem('toured',${JSON.stringify(JSON.stringify(list))})`); await send('Page.reload', {}, web); await sleep(300); };
     await until(web, 'address', `location.origin==='${new URL(SITE).origin}'`); await toured(Object.keys((await import('../src/guide.js')).GUIDE));
-    const raw = (op, args = {}) => ev(web, `new Promise(r=>{const id='x'+Math.random();addEventListener('message',e=>{if(e.data.type==='reply'&&e.data.id===id)r(e.data)});postMessage({from:'bankglance-site',type:'op',id,op:'${op}',args:${JSON.stringify(args)}},location.origin)})`);
+    // Straight to the extension, as any script on the page could. `raw` makes a change the way the website does.
+    const wire = (op, args = {}) => ev(web, `new Promise(r=>{const id='x'+Math.random();addEventListener('message',e=>{if(e.data.type==='reply'&&e.data.id===id)r(e.data)});postMessage({from:'bankglance-site',type:'op',id,op:'${op}',args:${JSON.stringify(args)}},location.origin)})`);
+    const raw = old ? wire : (op, args = {}) => ev(dash, `ask('${op}',${JSON.stringify(args)})`);
     const text = () => ev(web, 'document.querySelector("main").innerText');
     // A screen's tabs light up its own place in the menu, and themselves along the top.
     const at = (t) => `document.querySelector('nav a[aria-current]')?.hash==='#${t.split('/')[0]}'&&(document.querySelector('.tabs a[aria-current]')?.hash??'#${t}')==='#${t}'`;
     // The menu can change before the page itself is drawn, so this waits until the page has stopped growing.
-    const settle = async () => { let size = -1, same = 0; for (let i = 0; i < 40 && same < 3; i++) { const now = await ev(web, `document.querySelector('main')?.innerHTML.length??0`); same = now === size ? same + 1 : 0; size = now; await sleep(40); } };
+    const settle = async () => { let size = -1, same = 0; for (let i = 0; i < 40 && same < 5; i++) { const now = await ev(web, `document.querySelector('main')?.innerHTML.length??0`); same = now === size ? same + 1 : 0; size = now; await sleep(40); } };
     const tab = async (t) => { await ev(web, `location.hash='${t}'`); await until(web, t, `${at(t)}`); await settle(); };
-    const click = (words, within = 'document') => ev(web, `(()=>{const b=[...${within}.querySelectorAll('button')].find(b=>b.textContent.startsWith(${JSON.stringify(words)}));if(!b)throw Error('no button '+${JSON.stringify(words)});b.click()})()`);
+    // A page can be a moment behind the menu, so this gives the button time to appear.
+    const click = (words, within = 'document') => ev(web, `(async()=>{for(let i=0;i<100;i++){const b=[...(${within}?.querySelectorAll('button')||[])].find(b=>b.textContent.startsWith(${JSON.stringify(words)}));if(b)return void b.click();await new Promise(r=>setTimeout(r,20))}throw Error('no button '+${JSON.stringify(words)})})()`);
     const click2 = async (sel) => { await until(web, sel, `!!document.querySelector(${JSON.stringify(sel)})`); return ev(web, `document.querySelector(${JSON.stringify(sel)}).click()`); }, main = (re) => `${re}.test(document.querySelector('main').innerText)`;
     // Every screen in the menu, and the tabs on them.
-    const screens = async () => { const all = []; for (const x of await ev(web, `[...document.querySelectorAll('nav a')].map(a=>a.hash.slice(1))`)) { await ev(web, `location.hash='${x}'`); await until(web, x, `document.querySelector('nav a[aria-current]')?.hash==='#${x}'`); 
+    const screens = async () => { const all = []; for (const x of await ev(web, `[...document.querySelectorAll('nav a')].map(a=>a.hash.slice(1))`)) { await ev(web, `location.hash='${x}'`); await until(web, x, `document.querySelector('nav a[aria-current]')?.hash==='#${x}'`); await settle(); 
       // The menu can light up before the page's tabs are drawn, so they're read until they've stopped changing and are this page's own.
       const read = () => ev(web, `[...document.querySelectorAll('.tabs a')].map(a=>a.hash.slice(1))`); let tabs = await read(), same = 0;
-      for (let i = 0; i < 100 && same < 2; i++) { await sleep(50); const now = await read(); same = now.join() === tabs.join() && (!now.length || now[0] === x) ? same + 1 : 0; tabs = now; }
-      assert.equal(same, 2, `the tabs on ${x} settled`); all.push(x, ...tabs.slice(1)); } return all; };
-    await test({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev, until, open, shot, toured, raw, text, at, tab, click, click2, main, screens });
+      for (let i = 0; i < 100 && same < 4; i++) { await sleep(40); const now = await read(); same = now.join() === tabs.join() && (!now.length || now[0] === x) ? same + 1 : 0; tabs = now; }
+      assert.equal(same, 4, `the tabs on ${x} settled`); all.push(x, ...tabs.slice(1)); } return all; };
+    await test({ headers, out, ext, dash, web, state, SITE, errors, sleep, send, ev, until, open, shot, toured, raw, wire, old, text, at, tab, click, click2, main, screens });
     assert.deepEqual(errors, []);
     console.log('PASS');
-  } catch (e) { console.error('FAIL', e.message, errors); process.exitCode = 1; } finally { stop(); }
+  } catch (e) { console.error('FAIL', e.message, errors, (e.stack || '').split('\n').filter((l) => /test\/\w+\.cjs/.test(l) && !/site\.cjs/.test(l)).join('\n')); process.exitCode = 1; } finally { stop(); }
 };

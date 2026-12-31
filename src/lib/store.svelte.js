@@ -1,10 +1,11 @@
-import { BG, BGOps, BGPlans } from './bg.js';
+import { BG, BGOps, BGPlans, BGKeeper } from './bg.js';
 import { calm } from './format.js';
 import { paint, view, follow, hide } from './look.svelte.js';
 import { iconOf } from './icons.js';
 
-// waiting, missing (no extension), off (not connected), stale (extension reloaded), locked (needs the PIN) or on. `pin` is its minutes, when there is one.
-export const link = $state({ status: 'waiting', version: '', pin: null, resetAt: null });
+// waiting, missing (no extension), off (not connected), stale (extension reloaded), locked (needs the PIN) or on. `pin` is the lock's minutes, when there is one, and `lock` says if it's a PIN or a password.
+// `keeps` is an extension that only reads and keeps, so changes are made here. Before 0.50 the extension made them itself.
+export const link = $state({ status: 'waiting', version: '', pin: null, lock: null, keeps: false, resetAt: null });
 // Opens the setup guide again.
 export const start = $state({ open: false });
 export const toast = $state({ text: '', undo: null });
@@ -86,24 +87,41 @@ window.addEventListener('message', (e) => {
   if (!framed && e.data?.from === 'bankglance-site' && e.source !== window && frames().includes(e.source)) return relay(e.source, e.data);
   if (e.source !== up || e.data?.from !== 'bankglance-extension') return;
   const m = e.data;
-  if (!framed && ['state', 'locked', 'off', 'stale'].includes(m.type)) { last = m; for (const f of frames()) pass(f, m); }
-  if (m.type === 'state') { take(m.state || BGOps.empty()); link.version = m.version; link.pin = m.pin ?? null; link.status = 'on'; paint(saved.look); follow(m.hidden); if (m.state && !m.state.regularSet && !framed) op('upgrade'); }
-  else if (m.type === 'locked') { link.status = 'locked'; link.version = m.version; link.resetAt = m.resetAt; toast.text = ''; toast.undo = null; take(BGOps.empty()); }
-  else if (m.type === 'off' || m.type === 'stale') { link.status = m.type; take(BGOps.empty()); }
+  if (!framed && ['state', 'locked', 'off', 'stale'].includes(m.type)) { const { inbox, shown, ...rest } = m; last = m.type === 'state' && m.state === undefined ? { ...rest, state: raw } : rest; for (const f of frames()) pass(f, last); }
+  if (m.type === 'state') {
+    link.version = m.version; link.pin = m.pin ?? null; link.lock = m.lock ?? (m.pin ? 'pin' : null); link.keeps = !!m.keeps; follow(m.hidden);
+    // A page beside another gets everything from that one, which is the only one to change anything.
+    if (m.keeps && !framed) keeper.arrive(m); else show(m.state);
+    link.status = 'on';
+  }
+  else if (m.type === 'locked') { keeper.forget(); link.status = 'locked'; link.version = m.version; link.keeps = !!m.keeps; link.lock = m.lock || 'pin'; link.resetAt = m.resetAt; toast.text = ''; toast.undo = null; take(BGOps.empty()); }
+  else if (m.type === 'off' || m.type === 'stale') { keeper.forget(); link.status = m.type; take(BGOps.empty()); }
   else if (m.type === 'hidden') hide(!!m.on, false);
   else if (m.type === 'visit') visit(m.to, m.pick);
   else if (m.type === 'reply') { waiting.get(m.id)?.(m); waiting.delete(m.id); }
 });
+function show(state) { take(state || BGOps.empty()); paint(saved.look); if (state && !state.regularSet && !framed) op('upgrade').catch(() => {}); }
+// ---- making changes here ----
+// Everything this page saves goes through one keeper, and pages beside it are shown each new version.
+const keeper = BGKeeper.keeper({
+  call: (name, args) => wire(name, args).then((m) => m.result),
+  changed: (state) => { show(state); if (last?.type === 'state') { last = { ...last, state }; for (const f of frames()) pass(f, last); } },
+  // Reminders take a moment to work out, so they wait until you've stopped changing things.
+  remind: () => { clearTimeout(later); later = setTimeout(() => (window.requestIdleCallback || setTimeout)(() => keeper.saveReminders().catch(() => {})), 900); },
+});
+let later;
 export function hello() {
   send({ type: 'hello' });
   setTimeout(() => { if (link.status === 'waiting') link.status = 'missing'; }, 1500);
 }
 
 export const op = (name, args) => ask(name, args).then((m) => m.result);
-function ask(name, args = {}) {
+const ask = (name, args = {}) => (link.keeps && !framed ? keeper.run(name, $state.snapshot(args)) : wire(name, args));
+// Encrypting everything for the first time can take a while.
+function wire(name, args = {}) {
   const id = ++n;
   return new Promise((done, fail) => {
-    const slow = setTimeout(() => { waiting.delete(id); fail(new Error('BankGlance did not answer. Refresh this page.')); }, 10000);
+    const slow = setTimeout(() => { waiting.delete(id); fail(new Error('BankGlance did not answer. Refresh this page.')); }, { setPassword: 300000, unlock: 60000 }[name] || 10000);
     waiting.set(id, (m) => { clearTimeout(slow); m.ok ? done(m) : fail(new Error(m.error)); });
     send({ type: 'op', id, op: name, args: $state.snapshot(args) });
   });

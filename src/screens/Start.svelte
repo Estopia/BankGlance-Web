@@ -1,7 +1,7 @@
 <script>
   // The setup guide. It works on its own copy, and saves it as one change when you press Finish.
   import { untrack } from 'svelte';
-  import { data, go, op, say, start } from '../lib/store.svelte.js';
+  import { data, go, op, say, start, link } from '../lib/store.svelte.js';
   import { today, age, pence, pounds, plural, LOGIN } from '../lib/format.js';
   import { paint } from '../lib/look.svelte.js';
   import { tour, skipAll, reset } from '../lib/tour.svelte.js';
@@ -55,7 +55,7 @@
     <div class="body">
     {#if at === 0}
       <ol class="how"><li><b>1</b><h2>You log in</h2><p>Open your bank in Chrome and log in the way you always do. BankGlance never sees your password.</p></li><li><b>2</b><h2>It reads the page</h2><p>Balances and payments are read from what's on your screen. It never presses or types anything at your bank.</p></li><li><b>3</b><h2>You see it here</h2><p>All your banks in one place, with budgets, bills and savings worked out for you.</p></li></ol>
-      <section class="card"><h2>Good to know</h2><ul class="know"><li>Everything stays in this Chrome. Nothing is sent anywhere.</li><li>It can't fetch anything by itself, so log in again whenever you want fresh numbers.</li><li>The first time it sees an account, it asks you to check it.</li><li>Your data isn't encrypted here. You can add a PIN and save locked backups in Settings.</li></ul></section>
+      <section class="card"><h2>Good to know</h2><ul class="know"><li>Everything stays in this Chrome. Nothing is sent anywhere.</li><li>It can't fetch anything by itself, so log in again whenever you want fresh numbers.</li><li>The first time it sees an account, it asks you to check it.</li><li>{link.lock === 'password' ? 'Your data is encrypted with your password.' : `Your data isn't encrypted here. You can add a ${link.keeps ? 'password or PIN' : 'PIN'} and save locked backups in Settings.`}</li></ul></section>
     {:else if at === 1}
       <p class="lead">Pick as many as you like.{#if old} If you keep your pages as they are, this changes nothing.{/if}</p>
       <div class="tiles">{#each Object.entries(WANTS) as [id, w] (id)}<button aria-pressed={wants.includes(id)} onclick={() => want(id)}><Icon cat={{ budget: 'Groceries', save: 'Income', debt: 'Bills', work: 'Transport', shifts: 'Holidays', split: 'Eating out', fun: 'Fun' }[id]} style={look.icons} /><span><strong>{w.name}</strong><span class="sub">{w.about}</span></span></button>{/each}</div>

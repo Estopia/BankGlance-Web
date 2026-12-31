@@ -1,4 +1,5 @@
-// The same sums the extension uses, so the two can never disagree.
+// Every sum and every change. The extension only reads and keeps, so this is the one place they're worked out.
+import '../../shared/text.js';
 import '../../shared/core.js';
 import '../../shared/ops.js';
 import '../../shared/plans.js';
@@ -22,5 +23,7 @@ import '../../shared/story.js';
 import '../../shared/plus.js';
 import '../../shared/album.js';
 import '../../shared/ask.js';
+import '../../shared/undo.js';
+import '../../shared/keeper.js';
 
-export const { BG, BGOps, BGPlans, BGLock, BGFun, BGWatch, BGMore, BGExtra, BGPlay, BGDays, BGEarn, BGKeep, BGWork, BGWhy, BGShift, BGAhead, BGPast, BGTidy, BGStory, BGPlus, BGAlbum, BGAsk } = globalThis;
+export const { BGText, BG, BGOps, BGPlans, BGLock, BGFun, BGWatch, BGMore, BGExtra, BGPlay, BGDays, BGEarn, BGKeep, BGWork, BGWhy, BGShift, BGAhead, BGPast, BGTidy, BGStory, BGPlus, BGAlbum, BGAsk, BGUndo, BGKeeper } = globalThis;

@@ -42,13 +42,15 @@
     for (const t of real) if (t.amount < 0) (by[F.shopKey(o, t.desc)] ||= []).push(t);
     for (const list of Object.values(by)) {
       list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-      let pairs = 0;
+      let pairs = 0, at = null, usually = null;
       list.forEach((t, i) => {
-        const spent = -t.amount, twin = list.slice(0, i).reverse().find((x) => x.amount === t.amount && daysBetween(x.date, t.date) <= 1), before = list.slice(0, i).filter((x) => x.date < t.date).map((x) => -x.amount);
+        const spent = -t.amount, dayBefore = addDays(t.date, -1); let twin; for (let k = i - 1; k >= 0 && list[k].date >= dayBefore; k--) if (list[k].amount === t.amount) { twin = list[k]; break; }
         // Somewhere you often pay the same twice in a day, such as a bus, isn't odd.
         const often = pairs >= 2; if (twin) pairs++;
         if (t.date < from) return;
-        const usual = before.length >= 5 ? middle(before) : null;
+        // What came before is the same for everything that day, and only matters for something big enough to stand out.
+        if (spent >= 1500 && at !== t.date) { const before = list.slice(0, i).filter((x) => x.date < t.date).map((x) => -x.amount); at = t.date; usually = before.length >= 5 ? middle(before) : null; }
+        const usual = spent >= 1500 ? usually : null;
         if (twin && spent >= 200 && !often) out.push({ id: `twice|${t.id}`, kind: 'twice', t, twin });
         else if (usual && spent >= usual * 3 && spent - usual >= 1500) out.push({ id: `big|${t.id}`, kind: 'big', t, usual });
         else if (!i && spent >= 10000 && span && daysBetween(span.from, t.date) >= 60) out.push({ id: `new|${t.id}`, kind: 'new', t });

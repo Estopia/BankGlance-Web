@@ -1,7 +1,7 @@
 // Pages side by side, quick looks, the diary and Chrome's side panel, with a real mouse where it matters. Run `npm run build` first.
 const assert = require('assert/strict'), site = require('./site.cjs');
 
-site(async ({ ext, dash, web, state, sleep, send, ev, until, open, shot, raw, text, tab, click, click2, main, SITE }) => {
+site(async ({ ext, dash, web, state, sleep, send, ev, until, open, shot, raw, old, text, tab, click, click2, main, SITE }) => {
   await ev(dash, `chrome.storage.local.set({site:true})`); await until(web, 'connects', `!!document.querySelector('nav a')`);
   const size = (width, height = 1000) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, web);
   const mouse = (s, type, x, y, more = {}) => send('Input.dispatchMouseEvent', { type, x, y, ...more }, s), press = async (s, x, y) => { await mouse(s, 'mouseMoved', x, y); await mouse(s, 'mousePressed', x, y, { button: 'left', clickCount: 1 }); await mouse(s, 'mouseReleased', x, y, { button: 'left', clickCount: 1 }); };
@@ -38,8 +38,8 @@ site(async ({ ext, dash, web, state, sleep, send, ev, until, open, shot, raw, te
   // The PIN covers all of them. Something done inside a frame keeps it open, and locking takes every page away.
   assert.equal((await raw('setPin', { pin: '2468', mins: 5 })).ok, true); await sleep(300); await ev(dash, `chrome.storage.session.set({open:Date.now()-60000})`); const was = await ev(dash, `chrome.storage.session.get('open').then(x=>x.open)`); await press(web, ...box); for (let i = 0; i < 60 && (await ev(dash, `chrome.storage.session.get('open').then(x=>x.open)`)) === was; i++) await sleep(50);
   assert.ok((await ev(dash, `chrome.storage.session.get('open').then(x=>x.open)`)) > was, 'using a frame counts as being busy');
-  await raw('lock'); await until(web, 'locked', `/locked/i.test(document.body.innerText)&&!document.querySelector('iframe')`); assert.doesNotMatch(await ev(web, 'document.body.innerText'), /£\d/); const p0 = await open(`chrome-extension://${ext}/panel.html`); await until(p0, 'the side panel is locked too', `/BankGlance is locked/.test(document.body.innerText)`); assert.doesNotMatch(await ev(p0, 'document.body.innerText'), /£\d/);
-  await raw('unlock', { pin: '2468' }); await until(web, 'back', `document.querySelectorAll('iframe.pane').length===2`); await until(p0, 'the panel opens with it', `/Can I afford it/.test(document.body.innerText)`); await raw('setPin', { now: '2468', off: true });
+  await raw('lock'); await until(web, 'locked', `/locked/i.test(document.body.innerText)&&!document.querySelector('iframe')`); assert.doesNotMatch(await ev(web, 'document.body.innerText'), /£\d/); const p0 = await open(`chrome-extension://${ext}/${old ? 'panel' : 'popup'}.html`); await until(p0, 'the side panel or popup is locked too', `/BankGlance is locked/.test(document.body.innerText)`); assert.doesNotMatch(await ev(p0, 'document.body.innerText'), /£\d/);
+  await raw('unlock', { pin: '2468' }); await until(web, 'back', `document.querySelectorAll('iframe.pane').length===2`); if (old) await until(p0, 'the panel opens with it', `/Can I afford it/.test(document.body.innerText)`); await raw('setPin', { now: '2468', off: true });
   // Chrome doesn't resize a tab that's behind another.
   await send('Page.bringToFront', {}, web);
   // Too narrow shows one page as normal, and no other site can put this one in a frame.
@@ -63,7 +63,8 @@ site(async ({ ext, dash, web, state, sleep, send, ev, until, open, shot, raw, te
   await tab('week/diary'); await until(web, 'days', `document.querySelectorAll('#days li').length>0`); await pick('.hero input[type=search]', 'pie shop', 'input'); await until(web, 'found days', `/found/.test(document.querySelector('.hero').innerText)&&/Pie shop/.test(document.querySelector('#days').innerText)`); await click2('#days li button'); await until(web, 'a box', `!!document.querySelector('#days textarea')`); await ev(web, `(()=>{const i=document.querySelector('#days textarea');i.value='Treat for £7 finishing early';i.form.requestSubmit()})()`); s = await soon('a note', (v) => Object.values(v.diary || {}).includes('Treat for £7 finishing early')); await until(web, 'shown', main('/finishing early/')); await shot(web, 'diary');
   await pick('.hero input[type=search]', 'finishing early', 'input'); await until(web, 'searched notes', `document.querySelectorAll('#days li').length===1`); await ev(web, `document.activeElement?.blur();dispatchEvent(new KeyboardEvent('keydown',{key:'h',bubbles:true}))`); await pick('.hero input[type=search]', '', 'input'); await until(web, 'hidden', main('/£•••/')); assert.doesNotMatch(await text(), /£\s?\d|Pie shop|finishing early/); await sleep(700); await ev(web, `dispatchEvent(new KeyboardEvent('keydown',{key:'h',bubbles:true}))`); await until(web, 'shown again', main('/£\\d/'));
 
-  // ---- the side panel ----
+  // ---- the side panel, before 0.50 ----
+  if (!old) return;
   await until(p0, 'a daily amount', `/Safe to spend each day\\s+£\\d|Short before payday\\s+£\\d/.test(document.body.innerText)&&/Next to go out/.test(document.body.innerText)`); await ev(p0, `(()=>{const i=document.querySelector('[name=price]');i.value='12.50';i.dispatchEvent(new Event('input'))})()`); await until(p0, 'an answer', `/^(Yes|No|Wait until)/.test(document.querySelector('.word')?.innerText||'')`);
   // The same answer as the website.
   await tab('spend'); await pick('input[placeholder="£0.00"]', '12.50', 'input'); await until(web, 'its answer', `!!document.querySelector('.answer .word')`); assert.equal(await ev(p0, `document.querySelector('.word').innerText`), await ev(web, `document.querySelector('.answer .word').innerText`));
