@@ -38,7 +38,6 @@ test('contracts: reminders, notice, and still paying after the end', () => {
 });
 test('price changes: the two parts always add up, and only fair comparisons are made', () => {
   const rows = [], add = (n, from, step, amount, desc) => { for (let i = 0; i < n; i++) rows.push([D(from + i * step), -amount - i, desc]); };
-  // One is today, as a month with nothing in it yet counts as not read.
   add(6, 3, 12, 520, 'GREGGS'); add(4, 95, 20, 400, 'GREGGS'); add(9, 0, 9, 3000, 'TESCO STORES'); add(12, 93, 7, 3100, 'TESCO STORES'); add(3, 3, 9, 900, 'BOOTS'); add(8, 95, 9, 900, 'BOOTS'); add(4, 180, 10, 100, 'OLD CAFE');
   const s = make(rows), r = A.priceChange(I(s), 91, now); assert.deepEqual(r.list.map((x) => x.key).sort(), [B.merchant('GREGGS'), B.merchant('TESCO STORES')].sort(), 'three visits is too few'); for (const x of [...r.list, r]) assert.equal(x.often + x.dearer, x.change); const g = r.list.find((x) => x.key === B.merchant('GREGGS')); assert.deepEqual(g.visits, [4, 6]); assert.ok(g.dearer > 0 && g.often > 0);
   s.accounts.c.txAt = null; const short = make(rows.filter((x) => x[0] > D(120))); assert.equal(A.priceChange(I(short), 91, now).list.length, 0, 'the time before was never read'); assert.equal(A.priceChange(I(short), 91, now).out.length, 1);
@@ -47,4 +46,8 @@ test('what-ifs, contracts and a first home survive a backup, and broken ones are
   const s = make(); ops.saveWhatIf(s, { name: 'A', items: [item('Rent', 100, 'month', now)], stops: [{ id: 'x', from: now }] }); ops.saveContract(s, { name: 'Phone', ends: now, now: 2000, after: 3000, notice: 30 }); ops.setFirstHome(s, { price: 1, deposit: 5, by: now, accs: ['c'], costs: [{ name: 'Fees', amount: null }] });
   const data = JSON.parse(JSON.stringify(s)), r = empty(); ops.restore(r, { data }); for (const k of ['whatifs', 'contracts', 'firstHome']) assert.deepEqual(r[k], s[k], k);
   data.whatifs.push({ id: 'z', name: 'bad', items: [{ name: 'x' }] }); data.contracts.push({ id: 'z' }); data.firstHome = { deposit: 'lots' }; ops.restore(r, { data }); assert.deepEqual([r.whatifs.length, r.contracts.length, r.firstHome], [1, 1, undefined]);
+});
+test('price changes: still there on the first days of a month, before anything is paid', () => {
+  const day = (from, n) => new Date(Date.parse(from) + n * 864e5).toISOString().slice(0, 10), rows = Array.from({ length: 30 }, (_, i) => [day('2026-12-30', -7 * i), i < 13 ? -600 : -500, 'GREGGS']), s = make(rows);
+  for (const at of ['2026-12-31', '2027-01-01', '2027-01-04']) { for (const a of Object.values(s.accounts)) a.txAt = at; const r = A.priceChange(I(s), 91, at); assert.equal(r.out.length, 0, at); assert.equal(r.list.length, 1, at); }
 });

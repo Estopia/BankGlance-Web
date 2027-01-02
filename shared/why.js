@@ -94,7 +94,9 @@
       const mine = months.map((m) => ({ month: m, count: by[m] || 0, state: by[m] ? 'read' : !x.first || m < P.monthOf(x.first) ? 'before' : m > P.monthOf(x.upTo) ? 'after' : 'none' }));
       // Only an account that's normally busy has gaps worth pointing out.
       const busy = mine.filter((m) => m.state === 'read'), often = busy.length >= 2 && x.count / busy.length >= 4, quiet = [];
-      if (often) for (const m of mine) if (m.state === 'none') { const at = quiet.at(-1); if (at && P.shiftMonth(at.to, 1) === m.month) at.to = m.month; else quiet.push({ from: m.month, to: m.month }); }
+      // A month that's only just started isn't a gap: it takes two weeks with nothing since the last payment.
+      const early = (m) => m === P.monthOf(x.upTo) && daysBetween(x.last, x.upTo) <= 14;
+      if (often) for (const m of mine) if (m.state === 'none' && !early(m.month)) { const at = quiet.at(-1); if (at && P.shiftMonth(at.to, 1) === m.month) at.to = m.month; else quiet.push({ from: m.month, to: m.month }); }
       return { ...x, months: mine, quiet, behind: x.upTo ? Math.max(0, daysBetween(x.upTo, now)) : null };
     }).sort((p, q) => (p.first || '9') < (q.first || '9') ? -1 : 1) };
   }

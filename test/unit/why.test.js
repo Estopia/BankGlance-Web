@@ -39,6 +39,12 @@ test('how far back: an empty month is only pointed out on a busy account', () =>
   assert.deepEqual(v.months, ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']); assert.deepEqual(c.quiet, [{ from: '2026-10', to: '2026-10' }]); assert.deepEqual([c.first, c.behind, c.months[2].state], ['2026-08-01', 9, 'none']);
   assert.deepEqual(sv.quiet, []); assert.equal(sv.months[0].state, 'before'); assert.equal(Y.coverage(I(make([])), now).start, null);
 });
+test('how far back: a month that has only just started is not a gap', () => {
+  const rows = ['2026-10', '2026-11', '2026-12'].flatMap((m) => [5, 12, 20, 28, 30].map((d) => [`${m}-${String(d).padStart(2, '0')}`, -100, 'GREGGS'])), s = make(rows);
+  const quiet = (at) => { s.accounts.c.txAt = at; return Y.coverage(I(s), at).list.find((x) => x.a.id === 'c').quiet; };
+  for (const at of ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-13']) assert.deepEqual(quiet(at), [], at);
+  assert.deepEqual(quiet('2027-01-14'), [{ from: '2027-01', to: '2027-01' }], 'two weeks of nothing is');
+});
 // The way the background keeps a change.
 const does = (s, f) => { const a = JSON.parse(JSON.stringify(s)); f(s); const b = JSON.parse(JSON.stringify(s)), d = U.diff(a, b); return { d, twins: U.twins(d, b) }; };
 test('history: an old change goes back and everything since stays', () => {
