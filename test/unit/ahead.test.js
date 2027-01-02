@@ -38,7 +38,8 @@ test('contracts: reminders, notice, and still paying after the end', () => {
 });
 test('price changes: the two parts always add up, and only fair comparisons are made', () => {
   const rows = [], add = (n, from, step, amount, desc) => { for (let i = 0; i < n; i++) rows.push([D(from + i * step), -amount - i, desc]); };
-  add(6, 3, 12, 520, 'GREGGS'); add(4, 95, 20, 400, 'GREGGS'); add(9, 2, 9, 3000, 'TESCO STORES'); add(12, 93, 7, 3100, 'TESCO STORES'); add(3, 3, 9, 900, 'BOOTS'); add(8, 95, 9, 900, 'BOOTS'); add(4, 180, 10, 100, 'OLD CAFE');
+  // One is today, as a month with nothing in it yet counts as not read.
+  add(6, 3, 12, 520, 'GREGGS'); add(4, 95, 20, 400, 'GREGGS'); add(9, 0, 9, 3000, 'TESCO STORES'); add(12, 93, 7, 3100, 'TESCO STORES'); add(3, 3, 9, 900, 'BOOTS'); add(8, 95, 9, 900, 'BOOTS'); add(4, 180, 10, 100, 'OLD CAFE');
   const s = make(rows), r = A.priceChange(I(s), 91, now); assert.deepEqual(r.list.map((x) => x.key).sort(), [B.merchant('GREGGS'), B.merchant('TESCO STORES')].sort(), 'three visits is too few'); for (const x of [...r.list, r]) assert.equal(x.often + x.dearer, x.change); const g = r.list.find((x) => x.key === B.merchant('GREGGS')); assert.deepEqual(g.visits, [4, 6]); assert.ok(g.dearer > 0 && g.often > 0);
   s.accounts.c.txAt = null; const short = make(rows.filter((x) => x[0] > D(120))); assert.equal(A.priceChange(I(short), 91, now).list.length, 0, 'the time before was never read'); assert.equal(A.priceChange(I(short), 91, now).out.length, 1);
 });

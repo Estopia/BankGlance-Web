@@ -40,7 +40,7 @@ test('calendar: every kind of date, in order, and never twice', () => {
 });
 test('calendar file: whole days, safe text, no amounts unless asked, and the same ids each time', () => {
   const list = [{ kind: 'out', id: 'b1', date: '2026-12-31', name: 'Rent; flat, 2\\1\nBEGIN:VALARM', amount: 50000, about: '' }, { kind: 'in', id: 'p', date: '2027-01-02', name: 'é'.repeat(80), amount: 100, about: 'Pay' }];
-  const f = D.ics(list), g = D.ics(list, { amounts: true }, new Date('2027-01-01T00:00:00Z')), ids = (x) => x.match(/UID:.*/g);
+  const f = D.ics(list, {}, new Date('2027-01-01T00:00:00Z')), g = D.ics(list, { amounts: true }, new Date('2027-01-01T00:00:00Z')), ids = (x) => x.match(/UID:.*/g);
   assert.match(f, /^BEGIN:VCALENDAR\r\n[^]*END:VCALENDAR\r\n$/); assert.match(f, /DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101/); assert.doesNotMatch(f, /£|500/); assert.match(g, /£500\.00/); assert.match(f, /Rent\\; flat\\, 2\\\\1\\nBEGIN/); assert.doesNotMatch(f, /^BEGIN:VALARM/m);
   assert.deepEqual(ids(f), ids(g)); for (const line of f.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75); assert.ok(f.replace(/\r\n /g, '').includes('é'.repeat(80)));
 });
